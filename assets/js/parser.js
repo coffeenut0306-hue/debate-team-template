@@ -93,6 +93,31 @@
     return [s, e];
   }
 
+  // 同一行里的复合写法要合成一个节点。
+  // 「小组赛第一轮」会被两条正则分别命中（小组赛 / 第 1 轮），
+  // 不合成的话一行拆成两个节点：前一个把日期抢走，后一个只剩空日期。
+  function mergeLineHits(text, hits) {
+    var out = [];
+    hits.forEach(function (h) {
+      var prev = out[out.length - 1];
+      if (prev && lineBounds(text, prev.index)[0] === lineBounds(text, h.index)[0]) {
+        var gap = text.slice(prev.end, h.index).trim();
+        var isContainer = /^(小组赛|复赛|初赛)$/.test(prev.name);
+        var isRound = /^第 \d+ 轮$/.test(h.name);
+        if (isContainer && isRound && gap === '') {
+          prev.name = prev.name + h.name;   // 小组赛 + 第 1 轮 → 小组赛第 1 轮
+          prev.end = h.end;
+          return;
+        }
+        // 同一行出现两个互不相干的轮次词：留更具体的那个
+        if (h.name.length > prev.name.length) out[out.length - 1] = h;
+        return;
+      }
+      out.push(h);
+    });
+    return out;
+  }
+
   // 主函数：提取赛程节点
   function extractStages(rawText) {
     var text = normalize(rawText);
@@ -117,29 +142,44 @@
         hits.push({ index: m.index, end: m.index + m[0].length, name: name });
       }
     });
-    hits.sort(function (a, b) { return a.index - b.index; });
+    hits.sort(function (a, b) {
+      if (a.index !== b.index) return a.index - b.index;
+      return b.end - a.end;
+    });
+    hits = mergeLineHits(text, hits);
+
+    // 哪些行里已经有轮次词：这些行的日期归自己，不能被别的行借走
+    var hitLines = {};
+    hits.forEach(function (h) { hitLines[lineBounds(text, h.index)[0]] = true; });
 
     var usedDate = {};
     var nodes = hits.map(function (h, i) {
-      // 就近配对日期：先看词后 80 字，再看词前 40 字
+      var lb = lineBounds(text, h.index);
+      // 日期配对：先找同一行；同一行没有，才在前后窗口里找「不含轮次词的行」。
+      // 否则上一行的日期会被下一行的轮次抢走，对手也跟着从上一行串进来。
       var cand = dates.filter(function (d) {
         if (usedDate[d.index]) return false;
+        var dlb = lineBounds(text, d.index);
+        if (dlb[0] === lb[0]) return true;
+        if (hitLines[dlb[0]]) return false;
         return d.index >= h.index - 40 && d.index <= h.end + 80;
       }).sort(function (a, b) {
+        var sa = lineBounds(text, a.index)[0] === lb[0] ? 0 : 1;
+        var sb = lineBounds(text, b.index)[0] === lb[0] ? 0 : 1;
+        if (sa !== sb) return sa - sb;
         return Math.abs(a.index - h.end) - Math.abs(b.index - h.end);
       });
       var d = cand[0];
       if (d) usedDate[d.index] = true;
 
       // 时间与对手只在本行找；日期在另一行时，再去日期那行找一次
-      var lb = lineBounds(text, h.index);
       var seg = text.slice(lb[0], lb[1]);
       var time = findTime(seg, 0, seg.length);
       var opponent = findOpponent(seg, 0, seg.length);
       if (d) {
-        var dlb = lineBounds(text, d.index);
-        if (dlb[0] !== lb[0]) {
-          var dseg = text.slice(dlb[0], dlb[1]);
+        var dlb2 = lineBounds(text, d.index);
+        if (dlb2[0] !== lb[0]) {
+          var dseg = text.slice(dlb2[0], dlb2[1]);
           if (!time) time = findTime(dseg, 0, dseg.length);
           if (!opponent) opponent = findOpponent(dseg, 0, dseg.length);
         }

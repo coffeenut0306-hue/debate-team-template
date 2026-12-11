@@ -20,6 +20,9 @@
 
 页面是响应式的，手机上会自动切成底部标签栏布局。
 
+> 更新记录见 [CHANGELOG.md](CHANGELOG.md)（最新一轮修了管理员口令回滚、备份文件名、
+> 章程解析拆行、赛程整体覆盖、导出权限等 5 个必修项）。
+
 ---
 
 ## 使用手册
@@ -113,6 +116,7 @@ python -m http.server 8080
 brand.js                  ★ 换学校只改这里（+ manifest.webmanifest）
 index.html
 manifest.webmanifest
+sw.js                     service worker：PWA 可安装 + 断网能打开（网络优先，不吃旧缓存）
 assets/
   css/main.css            双主题（白天/黑夜），色值全部走 CSS 变量
   js/
@@ -121,7 +125,7 @@ assets/
     router.js  app.js     路由与启动
     parser.js  free-time.js  ics.js  importer.js   业务算法
     views/                14 个页面视图，全部同步读 Store
-  vendor/                 离线依赖：PDF.js / Tesseract OCR / CloudBase SDK
+  vendor/                 离线依赖：PDF.js / Tesseract OCR / mammoth / SheetJS
 adapters/                 ★ 数据适配层：换后端只动这里
   README.md               RPC 契约（接自己后端看这篇）
   local.js                本地模式说明（无逻辑）
@@ -148,6 +152,17 @@ tools/                    线上体检脚本
    这不是漏洞，是纯前端方案的固有边界。真权限必须由服务端做——`backend/` 里的 RPC 就是这么设计的。
 2. **本地模式的数据不是「共享」的。** 每个浏览器一份，清缓存就没了。请在界面上如实告诉队员。
 3. **管理员口令是公开的**（`admin-demo`）。上线后第一件事是改掉，否则等于没有后台权限。
+   改过的口令不会被源码里的初始口令回滚（只有账号首次创建时才写初始口令）。
+
+### 备份有两种，别混
+
+| 入口 | 给谁 | 内容 | 用途 |
+|---|---|---|---|
+| 顶栏「导出备份」 | 领队 / 管理员 | 业务数据，账号只留姓名与角色，**不含盐和哈希** | 存档、交接、看内容 |
+| 管理后台「导出全部数据」 | 仅管理员 | 完整快照，含账号哈希（**无明文口令**） | 换环境、误删回滚，等同于管理凭据 |
+
+为什么顶栏那份要脱敏：本地演示模式下辩手的口令就是学号，拿到哈希等于拿到全队口令，
+而这个按钮领队也要用。完整快照只在管理后台，且有明确提示。
 
 另外：本项目不含任何学校的名称、校徽或真实数据。默认标识是纯几何图形。
 
@@ -155,5 +170,5 @@ tools/                    线上体检脚本
 
 ## 许可
 
-代码 MIT。第三方组件（PDF.js、Tesseract.js、CloudBase SDK）遵循各自许可。
+代码 MIT。第三方组件（PDF.js、Tesseract.js、mammoth.js、SheetJS）遵循各自许可。
 详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。

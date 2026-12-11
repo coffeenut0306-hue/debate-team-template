@@ -23,6 +23,12 @@
   var ADMIN_USER = (global.BRAND && global.BRAND.adminUser) || 'admin';
   var ADMIN_SALT = 'e927f66ad76f1f92';
   var ADMIN_HASH = '07a1e0699750c074e2b93971d46eeb4f9373b2c178568a3fc40e625051bb19d4';
+  // 上面这一对只是「初始口令」。它只在首次初始化时写进本地账号；
+  // 管理员一旦在后台改过口令，这个常量就再也不许覆盖用户的设定 ——
+  // 否则「上线后第一件事是改口令」会变成假动作（改完一刷新就回滚）。
+  // 需要随版本更换初始口令时（例如口令外泄），把 ADMIN_SEED_VER +1：
+  // 版本号变了才会覆盖一次，且只覆盖「还没被用户改过」的账号。
+  var ADMIN_SEED_VER = 1;
 
   // 管理会话独立于普通会话：管理员登录不会顶掉当前辩手/领队身份
   var ADMIN_KEY = 'sf-admin.v1';
@@ -146,6 +152,29 @@
   }
 
   // ---------- 预置账号 ----------
+  // 管理员口令的写回规则（这里是唯一写 seed 口令的地方）：
+  //   1) 账号不存在 → 写入源码里的初始口令；
+  //   2) 账号已存在 → 只纠角色，绝不碰 salt/hash；
+  //   3) 源码换了初始口令（ADMIN_SEED_VER 变了）且用户没自己改过 → 才覆盖一次。
+  // 旧数据没有 seedVer 字段：只补记版本号，不覆盖口令（宁可保留现状，也不悄悄改人家的密码）。
+  function seedAdminPatch(adm) {
+    var patch = {};
+    if (adm.role !== 'admin' || adm.memberId) {
+      // 角色被误改 → 纠回管理员，否则管理入口就彻底丢了
+      patch.role = 'admin';
+      patch.memberId = null;
+    }
+    if (adm.pwSetByUser) return patch;                  // 用户自己改的，永远以用户为准
+    if (adm.seedVer == null) {
+      patch.seedVer = ADMIN_SEED_VER;                   // 老数据：只记版本，不改口令
+    } else if (adm.seedVer !== ADMIN_SEED_VER) {
+      patch.salt = ADMIN_SALT;                          // 版本轮换：新初始口令下发一次
+      patch.hash = ADMIN_HASH;
+      patch.seedVer = ADMIN_SEED_VER;
+    }
+    return patch;
+  }
+
   function ensureSeed() {
     // 管理员账号（只有哈希，口令不在源码里）
     var adm = Store.findAccount(ADMIN_USER);
@@ -156,14 +185,12 @@
         memberId: null,
         salt: ADMIN_SALT,
         hash: ADMIN_HASH,
+        seedVer: ADMIN_SEED_VER,
         name: '管理员'
       });
-    } else if (adm.role !== 'admin' || adm.salt !== ADMIN_SALT || adm.hash !== ADMIN_HASH) {
-      // 两种情况都在这里收敛：
-      // 1) 被误改成别的角色 → 纠回管理员，避免管理入口彻底丢失
-      // 2) 源码里的管理员口令被重置过（盐/哈希变了）→ 让已访问过旧版的浏览器
-      //    也换到新口令，否则本地缓存里留着旧哈希，新口令怎么输都进不去
-      Store.updateAccount(adm.id, { role: 'admin', memberId: null, salt: ADMIN_SALT, hash: ADMIN_HASH });
+    } else {
+      var patch = seedAdminPatch(adm);
+      if (Object.keys(patch).length) Store.updateAccount(adm.id, patch);
     }
 
     // 领队账号：只有队里确实存在领队队员时才下发。
@@ -251,7 +278,17 @@
     });
     if (dupSid) return { ok: false, error: '该学号已被注册，请核对或联系领队' };
 
-    var member = Store.addMember({
+    // 领队可能早就把这个名字录进名单了（只是没开号）：直接绑定那人。
+    // 不查名单的话队伍里会出现两个同名队员，报名、集结、履历从此各算各的。
+    var existing = Store.getMembers().filter(function (m) { return m.name === name; })[0];
+    if (existing && existing.role === '领队') {
+      return { ok: false, error: '这是领队的姓名，请直接登录或联系管理员' };
+    }
+    if (existing && Store.findAccountByMember(existing.id)) {
+      return { ok: false, error: '该姓名已注册，请直接登录；如有问题请联系领队' };
+    }
+
+    var member = existing || Store.addMember({
       name: name,
       role: '辩手',
       grade: grade,
@@ -259,6 +296,13 @@
       note: '自行注册入队',
       joinedAt: todayShort()
     });
+    if (existing) {
+      // 已有档案：只补空字段，以本人这次填的为准，不覆盖领队登记过的信息
+      var patch = {};
+      if (!existing.phone) patch.phone = phone;
+      if (!existing.grade) patch.grade = grade;
+      if (Object.keys(patch).length) Store.updateMember(existing.id, patch);
+    }
 
     var saltStr = salt();
     Store.addAccount({
@@ -337,6 +381,7 @@
   }
 
   // 改管理口令：先验旧口令，只写回新哈希
+  // pwSetByUser 一旦置上，ensureSeed 就再也不会用源码初始口令覆盖它
   function changeAdminPassword(oldPw, newPw) {
     if (!isAdmin()) return { ok: false, error: '请先登录管理后台' };
     if (String(newPw || '').length < 8) return { ok: false, error: '新口令至少 8 位' };
@@ -344,7 +389,12 @@
     if (!acc || acc.role !== 'admin') return { ok: false, error: '管理员账号不存在' };
     if (digest(String(oldPw || ''), acc.salt) !== acc.hash) return { ok: false, error: '原口令不正确' };
     var saltStr = salt();
-    Store.updateAccount(acc.id, { salt: saltStr, hash: digest(String(newPw), saltStr) });
+    Store.updateAccount(acc.id, {
+      salt: saltStr,
+      hash: digest(String(newPw), saltStr),
+      pwSetByUser: true,
+      seedVer: ADMIN_SEED_VER
+    });
     return { ok: true };
   }
 
@@ -376,14 +426,23 @@
     });
   }
 
-  // 只补管理员账号：导入快照 / 清空数据之后调用。
+  // 只修管理员账号：导入快照 / 清空数据之后调用。
   // 不碰领队和演示辩手，免得把演示账号带回干净数据里。
-  function ensureAdminAccount() {
+  // force=true 只在「导入别人的快照」时用：快照里的管理员口令本机并不知道，
+  // 不恢复成本机初始口令就可能被锁在后台外面。这是显式行为，界面会一并提示。
+  function ensureAdminAccount(force) {
     var acc = Store.findAccount(ADMIN_USER);
-    if (acc && acc.role === 'admin') return acc;
+    if (acc && force) {
+      Store.updateAccount(acc.id, {
+        role: 'admin', memberId: null,
+        salt: ADMIN_SALT, hash: ADMIN_HASH,
+        seedVer: ADMIN_SEED_VER, pwSetByUser: false
+      });
+      return Store.findAccount(ADMIN_USER);
+    }
     if (acc) {
-      // 被误改成别的角色：纠回管理员，否则管理入口彻底丢失
-      Store.updateAccount(acc.id, { role: 'admin', memberId: null, salt: ADMIN_SALT, hash: ADMIN_HASH });
+      var patch = seedAdminPatch(acc);
+      if (Object.keys(patch).length) Store.updateAccount(acc.id, patch);
       return Store.findAccount(ADMIN_USER);
     }
     return Store.addAccount({
@@ -392,6 +451,7 @@
       memberId: null,
       salt: ADMIN_SALT,
       hash: ADMIN_HASH,
+      seedVer: ADMIN_SEED_VER,
       name: '管理员'
     });
   }

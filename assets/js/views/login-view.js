@@ -21,6 +21,8 @@
   var tab = 'login'; // 'login' | 'register'
 
   function render() {
+    // 每次进登录页都从「登录」开始：上次停在注册页不该带到下一次
+    tab = 'login';
     var team = Store.getTeam();
     var cloudOn = !!(global.CloudSync && global.CloudSync.cloudMode && global.CloudSync.cloudMode());
 

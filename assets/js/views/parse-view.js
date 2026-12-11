@@ -292,23 +292,55 @@
       }).join('');
   }
 
-  // 把解析结果写进这场的赛程：同名轮次保留原有结果，不覆盖已登记的晋级/淘汰
+  // 把解析结果写进这场的赛程。
+  // 按名字合并，不做整体替换：同名轮次就地更新（只覆盖这次解析到的新值，
+  // 已登记的晋级 / 淘汰结果保留）；本次没解析到的轮次原样留着。
+  // 所以补一份「决赛改到 12/20」的章程，只会动决赛，不会把小组赛和复赛删掉。
   function applyStages(ev, nodes) {
-    var old = {};
-    (ev.schedule || []).forEach(function (s) { old[s.name] = s; });
-    ev.schedule = nodes.map(function (n, i) {
-      var prev = old[n.name];
-      return {
-        id: prev ? prev.id : 's-' + Date.now().toString(36) + '-' + i,
+    var list = (ev.schedule || []).map(function (s) { return Object.assign({}, s); });
+    var byName = {};
+    list.forEach(function (s) { byName[s.name] = s; });
+    var order = {};
+    list.forEach(function (s, i) { order[s.id] = i; });
+
+    var added = 0, updated = 0;
+    nodes.forEach(function (n) {
+      var prev = byName[n.name];
+      if (prev) {
+        // 解析不到就不要覆盖：改期、对手、场地都可能比章程更准
+        prev.date = n.date || prev.date || '';
+        prev.time = n.time || prev.time || '';
+        if (n.opponent && n.opponent !== '待定') prev.opponent = n.opponent;
+        prev.venue = n.venue || prev.venue || '';
+        updated++;
+        return;
+      }
+      var row = {
+        id: 's-' + Date.now().toString(36) + '-' + list.length,
         name: n.name,
-        date: n.date || (prev ? prev.date : ''),
-        time: n.time || (prev ? prev.time : ''),
-        opponent: n.opponent || (prev ? prev.opponent : '待定'),
-        venue: n.venue || (prev ? prev.venue : ''),
-        outcome: prev ? prev.outcome : 'pending'
+        date: n.date || '',
+        time: n.time || '',
+        opponent: n.opponent || '待定',
+        venue: n.venue || '',
+        outcome: 'pending'
       };
+      byName[n.name] = row;
+      list.push(row);
+      added++;
     });
-    Store.updateEvent(ev.id, { schedule: ev.schedule });
+
+    // 有日期的按日期排前面，没日期的按原有相对顺序跟在后面
+    list.sort(function (a, b) {
+      if (a.date && b.date && a.date !== b.date) return a.date < b.date ? -1 : 1;
+      if (a.date && !b.date) return -1;
+      if (!a.date && b.date) return 1;
+      var oa = order[a.id] == null ? 999 : order[a.id];
+      var ob = order[b.id] == null ? 999 : order[b.id];
+      return oa - ob;
+    });
+
+    Store.updateEvent(ev.id, { schedule: list });
+    return { added: added, updated: updated, total: list.length };
   }
 
   // ---------- 文件解析 ----------
@@ -588,7 +620,8 @@
           var segs = global.SfParser.extractSegments ? global.SfParser.extractSegments(txt) : [];
           var meet = global.SfParser.extractMeeting ? global.SfParser.extractMeeting(txt) : null;
 
-          if (nodes.length) applyStages(ev, nodes);
+          var applied = null;
+          if (nodes.length) applied = applyStages(ev, nodes);
 
           // 只改这一场自己的赛制
           var f = Store.getEventFormat(ev.id);
@@ -643,7 +676,8 @@
             if (firstDated && global.Views.calendar && global.Views.calendar.focusTo) {
               global.Views.calendar.focusTo(firstDated.date);
             }
-            if (hint) hint.textContent = '已写入 ' + nodes.length + ' 个赛程节点';
+            if (hint) hint.textContent = '已写入 ' + nodes.length + ' 个赛程节点' +
+              (applied ? '（新增 ' + applied.added + '，更新同名 ' + applied.updated + '；其他轮次保持不变）' : '');
             UI.toast('已解析出 ' + nodes.length + ' 个赛程节点' +
               (segs.length ? '、' + segs.length + ' 个环节' : '') +
               (scoring ? '，评分规则已记录' : '，评分规则未检出') +

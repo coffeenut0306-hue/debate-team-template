@@ -1673,6 +1673,25 @@
     export: function () { return JSON.stringify(state, null, 2); },
     import: function (json) { state = migrate(JSON.parse(json)); save(); },
 
+    // 顶栏「导出备份」用的脱敏版：只导业务数据，账号只留姓名 / 角色 / 绑定关系。
+    // 为什么不留盐和哈希：本地模式下辩手口令就是学号，拿到哈希等于拿到全队口令，
+    // 而顶栏这个按钮领队也能点。要连账号一起搬家，走管理后台的「完整快照」，
+    // 那里有明确提示、也只有管理员能进。
+    exportBusiness: function () {
+      var data = clone(state);
+      data.accounts = (data.accounts || []).map(function (a) {
+        return { username: a.username, role: a.role, memberId: a.memberId, name: a.name };
+      });
+      return JSON.stringify({
+        app: 'sifang-debate',
+        schema: KEY,
+        redacted: true,                 // 标记：这份备份不含登录凭据
+        exportedAt: new Date().toISOString(),
+        counts: countsOf(state),
+        data: data
+      }, null, 2);
+    },
+
     // ---------- 数据迁移：快照 / 导入 / 清空 ----------
     // 为什么要有这三件事：
     //   1. 上云前得把演示数据清干净，但清完之后要能一键导回来，否则试错成本太高；
@@ -1743,7 +1762,9 @@
       save();
       // 队伍会话可能指向已被替换的队员，直接清掉，让人重新登录一次
       Store.logout();
-      if (typeof needsAdmin === 'function') needsAdmin();
+      // true = 这是别人的快照，本机不知道里面的管理员口令，恢复成本机初始口令，
+      // 否则导入完就进不去后台了（界面会一并提示这件事）
+      if (typeof needsAdmin === 'function') needsAdmin(true);
 
       return { ok: true, counts: countsOf(state) };
     },

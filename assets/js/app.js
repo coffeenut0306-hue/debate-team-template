@@ -11,6 +11,35 @@
     return !!(global.CloudSync && global.CloudSync.cloudMode && global.CloudSync.cloudMode());
   }
 
+  // 导出备份 / 恢复演示属于「会动全队数据」的操作：只给领队和管理员。
+  // 辩手端既不该看到按钮，也不能靠手点 DOM 绕过去 —— 处理函数里同样判一次。
+  function canManageData() {
+    return !!(Store.isLeader() || (Auth && Auth.isAdmin && Auth.isAdmin()));
+  }
+
+  // 统一的文本下载：先挂到文档上再点，下载队列拿走后再释放 URL。
+  // 立刻 revoke 会让 Safari / 部分 WebView 把下载取消掉（文件要么没有、要么打不开）。
+  function downloadText(fileName, text, mime) {
+    var blob = new Blob([text], { type: mime || 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  // 备份文件名：品牌名 + 日期 + 扩展名。
+  // 注意括号：少了它 || 的优先级低于 +，结果会变成「四方辩论」两个字，既没日期也没 .json，
+  // 下载下来双击打不开，导入框的 accept=".json" 还会把它过滤掉。
+  function backupName(kind) {
+    var brand = (window.BRAND && window.BRAND.product) || '队务';
+    return brand + '-' + (kind || '备份') + '-' + UI.today() + '.json';
+  }
+
   // 每次渲染后同步顶栏：登录页收起导航，辩手端少一项，身份标签跟着变
   function syncChrome(routeName) {
     var isLogin = routeName === 'login';
@@ -58,6 +87,13 @@
     // 切换身份只在登录后出现
     var sw = document.getElementById('btn-switch');
     if (sw) sw.style.display = s ? '' : 'none';
+
+    // 备份 / 恢复：辩手端不显示（处理函数里还会再拦一次）
+    var manage = canManageData();
+    ['btn-export', 'btn-reset'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) b.style.display = manage ? '' : 'none';
+    });
   }
 
   function init() {
@@ -72,18 +108,20 @@
 
     window.addEventListener('hashchange', function () { Router.refresh(); });
 
+    // 注册 service worker：有它 Chrome 才给「安装到桌面」的入口，断网也能打开看过的页面。
+    // file:// 直接打开时浏览器不支持，跳过即可（不影响其他功能）。
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* 注册失败不影响使用 */ });
+    }
+
     // 顶栏「导出备份」
     var btnExport = document.getElementById('btn-export');
     if (btnExport) {
       btnExport.addEventListener('click', function () {
-        var data = Store.export();
-        var blob = new Blob([data], { type: 'application/json' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = (window.BRAND && window.BRAND.product) || '队务' + '-备份-' + UI.today() + '.json';
-        a.click();
-        URL.revokeObjectURL(a.href);
-        UI.toast('已导出备份');
+        if (!canManageData()) { UI.toast('只有领队或管理员能导出数据', true); return; }
+        // 脱敏版：不含账号的盐与哈希（本地模式下哈希约等于全队口令）
+        downloadText(backupName('备份'), Store.exportBusiness());
+        UI.toast('已导出业务备份（不含账号口令）');
       });
     }
 
@@ -91,6 +129,7 @@
     var btnReset = document.getElementById('btn-reset');
     if (btnReset) {
       btnReset.addEventListener('click', function () {
+        if (!canManageData()) { UI.toast('只有领队或管理员能恢复演示数据', true); return; }
         // 云端模式下「恢复演示数据」只会重置本机镜像，云端一行都不会变，
         // 与其让人以为清了数据，不如直接说清楚
         if (cloudMode()) {

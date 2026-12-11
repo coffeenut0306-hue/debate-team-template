@@ -102,10 +102,13 @@
     });
   }
 
-  // 登录：成功即拿到云端会话，随后把名单拉进本地
+  // 登录：成功即拿到云端会话，先把排队没推上去的改动补推，再把名单拉进本地
+  // 顺序不能颠倒：先拉取会把本地改动盖掉，队列就白留了
   function login(username, password) {
     return lib().login(username, password).then(function (s) {
-      return pull().then(function () { return s; });
+      return flush().then(function () {
+        return pull().then(function () { return s; });
+      });
     });
   }
 
@@ -316,18 +319,51 @@
   // ---------- 本地变更 → 云端 ----------
   // Store 每次 save() 都会把「谁变了」交过来。这里合并 500ms 内的多次改动再推，
   // 避免拖一下日历就发十几个请求。
+  // 队列要能挺过「会话过期 / 断网 / 刷新」：以前未登录直接丢弃、flush 先清空再推送，
+  // 一次掉线或一次失败，这部分改动就永久没了（界面上却已经显示保存成功）。
+  var QUEUE_KEY = 'sf-cloud-queue.v1';
   var pendingEv = {}, pendingEvDel = {};
   var pendingItem = {}, pendingItemDel = {};
-  var flushTimer = null;
+  var flushTimer = null, retryTimer = null;
   var flushing = false;
+  var retryDelay = 8000;      // 失败退避：8s 起，翻倍到 60s 封顶
 
   function hasPending() {
     return Object.keys(pendingEv).length || Object.keys(pendingEvDel).length ||
       Object.keys(pendingItem).length || Object.keys(pendingItemDel).length;
   }
 
+  // 队列落盘：刷新页面 / 关掉标签页都不丢
+  function persistQueue() {
+    try {
+      if (hasPending()) {
+        localStorage.setItem(QUEUE_KEY, JSON.stringify({
+          at: Date.now(),
+          ev: Object.keys(pendingEv),
+          evDel: Object.keys(pendingEvDel),
+          item: pendingItem,
+          itemDel: pendingItemDel
+        }));
+      } else {
+        localStorage.removeItem(QUEUE_KEY);
+      }
+    } catch (e) { /* 存不进去只影响跨刷新，不影响本次会话 */ }
+  }
+
+  function restoreQueue() {
+    try {
+      var q = JSON.parse(localStorage.getItem(QUEUE_KEY) || 'null');
+      if (!q) return;
+      (q.ev || []).forEach(function (id) { pendingEv[id] = true; });
+      (q.evDel || []).forEach(function (id) { pendingEvDel[id] = true; });
+      Object.keys(q.item || {}).forEach(function (k) { pendingItem[k] = q.item[k]; });
+      Object.keys(q.itemDel || {}).forEach(function (k) { pendingItemDel[k] = q.itemDel[k]; });
+    } catch (e) { /* 队列坏了就当没有 */ }
+  }
+  restoreQueue();
+
   function onLocalChange(d) {
-    if (!signedIn() || !d) return;
+    if (!d) return;
     (d.events && d.events.changed || []).forEach(function (id) { pendingEv[id] = true; delete pendingEvDel[id]; });
     (d.events && d.events.removed || []).forEach(function (id) { pendingEvDel[id] = true; delete pendingEv[id]; });
     (d.items || []).forEach(function (it) {
@@ -335,6 +371,9 @@
       if (it.op === 'save') { pendingItem[k] = { kind: it.kind, id: it.id }; delete pendingItemDel[k]; }
       else { pendingItemDel[k] = { kind: it.kind, id: it.id }; delete pendingItem[k]; }
     });
+    persistQueue();
+    // 没登录也照记：等下次登录先补推再拉取，改动不会凭空消失
+    if (!signedIn()) return;
     if (flushTimer) clearTimeout(flushTimer);
     flushTimer = setTimeout(flush, 500);
   }
@@ -345,50 +384,95 @@
     return (list || []).filter(function (x) { return x.id === id; })[0] || null;
   }
 
+  // 推送失败的那一项放回队列，等退避重试；不在失败时清空
+  function requeue(key) {
+    var i = key.indexOf('|');
+    var kind = key.slice(0, i), v = key.slice(i + 1);
+    if (kind === 'ev') { pendingEv[v] = true; return; }
+    if (kind === 'evDel') { pendingEvDel[v] = true; return; }
+    var j = v.indexOf(':');
+    var pair = { kind: v.slice(0, j), id: v.slice(j + 1) };
+    if (kind === 'item') pendingItem[v] = pair;
+    else pendingItemDel[v] = pair;
+  }
+
+  function scheduleRetry() {
+    if (retryTimer) return;
+    retryTimer = setTimeout(function () {
+      retryTimer = null;
+      retryDelay = Math.min(retryDelay * 2, 60000);
+      flush();
+    }, retryDelay);
+  }
+
   function flush() {
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
     if (!signedIn()) {
-      pendingEv = {}; pendingEvDel = {}; pendingItem = {}; pendingItemDel = {};
-      return;
+      // 会话没了：队列留着（并落盘），登录后由 login() 先补推再拉取
+      persistQueue();
+      return Promise.resolve({ ok: false, reason: 'NO_SESSION' });
     }
-    if (flushing) { flushTimer = setTimeout(flush, 600); return; }
-    if (!hasPending()) return;
-
-    // 先取快照再清空，否则下面按 key 取不到内容
-    var evSaves = Object.keys(pendingEv).map(function (id) { return Store.getEvent(id); }).filter(Boolean);
-    var evDels = Object.keys(pendingEvDel);
-    var itemSaves = Object.keys(pendingItem).map(function (k) {
-      var it = pendingItem[k];
-      return { kind: it.kind, obj: findItem(it.kind, it.id) };
-    }).filter(function (x) { return !!x.obj; });
-    var itemDels = Object.keys(pendingItemDel).map(function (k) { return pendingItemDel[k]; });
-
-    pendingEv = {}; pendingEvDel = {}; pendingItem = {}; pendingItemDel = {};
-    flushing = true;
+    if (flushing) { flushTimer = setTimeout(flush, 600); return Promise.resolve({ ok: false, reason: 'BUSY' }); }
+    if (!hasPending()) return Promise.resolve({ ok: true, pushed: 0 });
 
     var c = lib();
+    // 先按 key 建好任务再清空队列：失败时凭 key 原样放回去
     var jobs = [];
-    evSaves.forEach(function (ev) { jobs.push(function () { return c.eventSave(ev); }); });
-    evDels.forEach(function (id) { jobs.push(function () { return c.eventRemove(id); }); });
-    itemSaves.forEach(function (x) { jobs.push(function () { return c.itemSave(x.kind, x.obj); }); });
-    itemDels.forEach(function (x) { jobs.push(function () { return c.itemRemove(x.kind, x.id); }); });
+    Object.keys(pendingEv).forEach(function (id) {
+      var ev = Store.getEvent(id);
+      if (!ev) return;
+      jobs.push({ key: 'ev|' + id, run: function () { return c.eventSave(ev); } });
+    });
+    Object.keys(pendingEvDel).forEach(function (id) {
+      jobs.push({ key: 'evDel|' + id, run: function () { return c.eventRemove(id); } });
+    });
+    Object.keys(pendingItem).forEach(function (k) {
+      var it = pendingItem[k];
+      var obj = findItem(it.kind, it.id);
+      if (!obj) return;
+      jobs.push({ key: 'item|' + k, run: function () { return c.itemSave(it.kind, obj); } });
+    });
+    Object.keys(pendingItemDel).forEach(function (k) {
+      var it = pendingItemDel[k];
+      jobs.push({ key: 'itemDel|' + k, run: function () { return c.itemRemove(it.kind, it.id); } });
+    });
+
+    pendingEv = {}; pendingEvDel = {}; pendingItem = {}; pendingItemDel = {};
+    persistQueue();
+    flushing = true;
 
     var failed = 0, lastErr = null;
     var chain = Promise.resolve();
     jobs.forEach(function (job) {
       chain = chain.then(function () {
-        return job().catch(function (e) { failed++; lastErr = e; });
+        return job.run().catch(function (e) {
+          failed++;
+          lastErr = e;
+          requeue(job.key);
+        });
       });
     });
 
-    chain.then(function () {
+    return chain.then(function () {
       flushing = false;
-      if (failed && global.UI) {
-        var why = (lastErr && lastErr.message) || '网络异常';
-        global.UI.toast(failed + ' 项改动没同步到云端：' + why, true);
+      persistQueue();
+      if (!failed) {
+        retryDelay = 8000;
+        if (hasPending()) return flush();      // 期间又攒了新改动
+        return { ok: true, pushed: jobs.length };
       }
-      if (hasPending()) flush();
+      if (global.UI) {
+        var why = (lastErr && lastErr.message) || '网络异常';
+        global.UI.toast(failed + ' 项改动还没同步到云端（' + why + '）：已留在队列里，恢复后自动重试', true);
+      }
+      scheduleRetry();
+      return { ok: false, failed: failed, error: lastErr };
     });
+  }
+
+  // 网络恢复时立刻补推，不等退避定时器
+  if (global.addEventListener) {
+    global.addEventListener('online', function () { if (signedIn() && hasPending()) flush(); });
   }
 
   global.CloudSync = {

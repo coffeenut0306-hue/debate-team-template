@@ -94,6 +94,18 @@
   }
 
   // ---- 一句话里提到的日期 ----
+  // 只说「12月5日」时要补年份。不能一看见「早于今天」就跳明年：
+  // 今天 12-12 说「12月5日」，跳成 2027-12-05 等于把一周前的日子算成一年后。
+  // 规则：刚过去（21 天内）仍算本年；确实过了才跨到明年。
+  var PAST_KEEP_DAYS = 21;
+  function withYear(base, mo, day) {
+    var d = new Date(base.getFullYear(), mo - 1, day);
+    if (d >= base) return d;
+    var pastDays = Math.round((base - d) / 86400000);
+    if (pastDays <= PAST_KEEP_DAYS) return d;
+    return new Date(base.getFullYear() + 1, mo - 1, day);
+  }
+
   function datesIn(clause, base) {
     var out = [];
     var m;
@@ -102,18 +114,15 @@
     if (m) out.push(new Date(+m[1], +m[2] - 1, +m[3]));
 
     if (!out.length && (m = clause.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]?/))) {
-      var d1 = new Date(base.getFullYear(), +m[1] - 1, +m[2]);
-      if (d1 < base) d1 = new Date(base.getFullYear() + 1, +m[1] - 1, +m[2]);
-      out.push(d1);
+      out.push(withYear(base, +m[1], +m[2]));
     }
     // 12/5 这种，排除 18:00 之类的时间
     if (!out.length && (m = clause.match(/(\d{1,2})\s*\/\s*(\d{1,2})(?!\s*[:：])/))) {
-      var d2 = new Date(base.getFullYear(), +m[1] - 1, +m[2]);
-      if (d2 < base) d2 = new Date(base.getFullYear() + 1, +m[1] - 1, +m[2]);
-      out.push(d2);
+      out.push(withYear(base, +m[1], +m[2]));
     }
     if (!out.length && (m = clause.match(/(\d{1,2})\s*[日号]/))) {
       var d3 = new Date(base.getFullYear(), base.getMonth(), +m[1]);
+      // 「5 日」只跨到本月的 5 日；已经过了就顺延到下个月（跨月而不是跨年）
       if (d3 < base) d3 = new Date(base.getFullYear(), base.getMonth() + 1, +m[1]);
       out.push(d3);
     }

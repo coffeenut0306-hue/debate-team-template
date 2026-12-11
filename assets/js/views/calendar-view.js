@@ -10,6 +10,7 @@
   'use strict';
   var UI = global.UI, Store = global.Store;
 
+  // TODAY 每次渲染都重取：页面开着跨过午夜，「今天」高亮和「回到今天」不能还停在昨天
   var TODAY = new Date();
   var cursor = { y: TODAY.getFullYear(), m: TODAY.getMonth() + 1 };
 
@@ -198,6 +199,7 @@
   }
 
   function render() {
+    TODAY = new Date();
     var isLeader = Store.isLeader();
     var list = allItems();
     var month = itemsOfMonth(list, cursor.y, cursor.m);

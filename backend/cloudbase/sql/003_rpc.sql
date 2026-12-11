@@ -196,9 +196,13 @@ begin
     return jsonb_build_object('ok', false, 'code', 'UNAUTHORIZED', 'error', '登录已失效');
   end if;
 
+  -- 手机号只给「能管名单的人」和自己看：辩手端是参赛信息页，没必要拿到全队号码。
+  -- 队内工具这么收一下，对外部署时就不用担心一份登录凭据能导出全队联系方式。
   select coalesce(jsonb_agg(jsonb_build_object(
            'id', m.id, 'name', m.name, 'role', m.role, 'grade', m.grade,
-           'phone', m.phone, 'note', m.note, 'resumeHtml', m.resume_html,
+           'phone', case when v_s.role in ('admin', 'leader') or v_s.member_id = m.id
+                         then m.phone else '' end,
+           'note', m.note, 'resumeHtml', m.resume_html,
            'resumeAt', m.resume_at, 'joinedAt', m.joined_at
          ) order by m.grade desc nulls last, m.name), '[]'::jsonb)
     into v_rows

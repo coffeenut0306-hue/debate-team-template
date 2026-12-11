@@ -179,7 +179,7 @@
           if (meet.note) bits.push(meet.note);
           var judges = (e.judges || []).filter(function (j) { return j && j.name && j.name !== '待定'; });
           if (judges.length) bits.push('评委：' + judges.map(function (j) { return j.name; }).join('、'));
-          bits.push('赛程来自「' + (global.BRAND && global.BRAND.product) || '队务' + '」章程解析');
+          bits.push('赛程来自「' + ((global.BRAND && global.BRAND.product) || '队务') + '」章程解析');
           items.push({
             uid: 'stage-' + e.id + '-' + (s.id || s.name),
             date: s.date,
@@ -214,7 +214,7 @@
                   var mm = Store.getMember(id);
                   return mm ? mm.name : '';
                 }).filter(Boolean).join('、'),
-                '来自「' + (global.BRAND && global.BRAND.product) || '队务' + '」约模辩'].join('\n'),
+                '来自「' + ((global.BRAND && global.BRAND.product) || '队务') + '」约模辩'].join('\n'),
               location: m.hold === '正方' ? '正方席' : '反方席'
             });
           });

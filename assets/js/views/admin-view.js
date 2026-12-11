@@ -727,7 +727,7 @@
       var blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = (window.BRAND && window.BRAND.product) || '队务' + '-数据快照-' + stamp + '.json';
+      a.download = ((window.BRAND && window.BRAND.product) || '队务') + '-数据快照-' + stamp + '.json';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -821,6 +821,9 @@
       var r = Store.importSnapshot(pendingSnap, Auth.ensureAdminAccount);
       if (!r.ok) { setSnapStatus(r.error, 'err'); return; }
       pendingSnap = null;
+      if (snapPreview) snapPreview.innerHTML = '';
+      setSnapStatus('已导入快照：账号 ' + r.counts.accounts + ' · 队员 ' + r.counts.members +
+        ' · 赛事 ' + r.counts.events + '。管理员口令已恢复为本机初始口令，请重新登录后台。', 'ok');
       UI.toast('已导入快照：账号 ' + r.counts.accounts + ' · 队员 ' + r.counts.members + ' · 赛事 ' + r.counts.events);
       global.Router.refresh();
     });

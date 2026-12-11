@@ -58,7 +58,8 @@ const get = (url, opts) => fetch(url, Object.assign({ signal: signal(15000), red
     'assets/js/views/login-view.js',
     'assets/img/icon-192.png',
     'assets/vendor/pdfjs/pdf.min.js',
-    'manifest.webmanifest'
+    'manifest.webmanifest',
+    'sw.js'
   ];
   for (const a of assets) {
     try {
