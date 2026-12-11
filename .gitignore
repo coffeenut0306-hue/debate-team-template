@@ -1,0 +1,27 @@
+# 依赖与产物
+node_modules/
+dist/
+*.log
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 各类本地配置与凭据（永远不进仓库）
+.env
+.env.*
+*.local
+credentials*
+secrets*
+
+# 项目自身的标记文件与工作区数据
+.workbuddy/
+*.genie
+
+# 部署产物：每个人自己的云环境配置不该提交
+cloudbaserc.json
+
+# 工具脚本产出的临时截图
+docs/screenshots/tmp/

@@ -1,0 +1,20 @@
+{
+  "name": "辩论队队务管理",
+  "short_name": "队务",
+  "description": "赛事、赛历、章程解析、约模辩、队伍与资料，一处在手机上管完",
+  "lang": "zh-CN",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7fa",
+  "theme_color": "#0f766e",
+  "icons": [
+    { "src": "assets/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "赛历", "url": "./index.html#/calendar" },
+    { "name": "约模辩", "url": "./index.html#/match" }
+  ]
+}
