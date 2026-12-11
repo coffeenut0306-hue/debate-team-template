@@ -107,6 +107,11 @@
   function login(username, password) {
     return lib().login(username, password).then(function (s) {
       return flush().then(function () {
+        // 补推没成功就别拉取：拉下来会盖掉本地还没推上去的改动
+        if (hasPending()) {
+          if (global.UI) global.UI.toast('本地还有改动没同步到云端，本次先不拉取，稍后自动重试', true);
+          return s;
+        }
         return pull().then(function () { return s; });
       });
     });
@@ -287,6 +292,12 @@
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       return Promise.reject(new Error('快照格式不对，已中止'));
     }
+    // 业务备份（顶栏导出的脱敏版）里没有账号口令：整份写进云端会把全队口令清空。
+    // 云端只接受「完整快照」（管理后台「导出全部数据」）。
+    var accs = payload.accounts || [];
+    if ((obj && obj.redacted) || (accs.length && accs.every(function (a) { return a && !a.hash && !a.salt; }))) {
+      return Promise.reject(new Error('这是业务备份（不含账号口令），不能写入云端。换环境或回滚请用「导出全部数据」的完整快照'));
+    }
     return lib().adminImport(payload).then(function (r) {
       return pull().then(function () { return r; });
     });
@@ -322,6 +333,9 @@
   // 队列要能挺过「会话过期 / 断网 / 刷新」：以前未登录直接丢弃、flush 先清空再推送，
   // 一次掉线或一次失败，这部分改动就永久没了（界面上却已经显示保存成功）。
   var QUEUE_KEY = 'sf-cloud-queue.v1';
+  // 队列只在「真的连了云端」时才落盘，并且最多认 24 小时：
+  // 本地演示期间改的东西（含「恢复演示」产生的删除）绝不能在以后某次登录时被灌进线上库。
+  var QUEUE_TTL = 24 * 3600 * 1000;
   var pendingEv = {}, pendingEvDel = {};
   var pendingItem = {}, pendingItemDel = {};
   var flushTimer = null, retryTimer = null;
@@ -335,6 +349,10 @@
 
   // 队列落盘：刷新页面 / 关掉标签页都不丢
   function persistQueue() {
+    if (!cloudMode()) {
+      try { localStorage.removeItem(QUEUE_KEY); } catch (e) { /* ignore */ }
+      return;
+    }
     try {
       if (hasPending()) {
         localStorage.setItem(QUEUE_KEY, JSON.stringify({
@@ -354,6 +372,11 @@
     try {
       var q = JSON.parse(localStorage.getItem(QUEUE_KEY) || 'null');
       if (!q) return;
+      // 过期队列直接丢掉：宁可少推一次，也不能把一天前的本地数据写进云端
+      if (!q.at || Date.now() - q.at > QUEUE_TTL) {
+        localStorage.removeItem(QUEUE_KEY);
+        return;
+      }
       (q.ev || []).forEach(function (id) { pendingEv[id] = true; });
       (q.evDel || []).forEach(function (id) { pendingEvDel[id] = true; });
       Object.keys(q.item || {}).forEach(function (k) { pendingItem[k] = q.item[k]; });
@@ -363,7 +386,8 @@
   restoreQueue();
 
   function onLocalChange(d) {
-    if (!d) return;
+    // 本地演示模式（没接云端）根本不该记队列，否则以后切到云端一登录就被补推上去
+    if (!d || !cloudMode()) return;
     (d.events && d.events.changed || []).forEach(function (id) { pendingEv[id] = true; delete pendingEvDel[id]; });
     (d.events && d.events.removed || []).forEach(function (id) { pendingEvDel[id] = true; delete pendingEv[id]; });
     (d.items || []).forEach(function (it) {
@@ -407,6 +431,7 @@
 
   function flush() {
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+    if (!cloudMode()) return Promise.resolve({ ok: false, reason: 'LOCAL_MODE' });
     if (!signedIn()) {
       // 会话没了：队列留着（并落盘），登录后由 login() 先补推再拉取
       persistQueue();

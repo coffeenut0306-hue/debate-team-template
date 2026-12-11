@@ -83,6 +83,18 @@
     return head + listCard + renderTeamFreeCard(members) + tipCard;
   }
 
+  // 本地演示模式没有服务端把关：辩手进「队伍管理」也能拿到整份名单。
+  // 云端 RPC 已经把手机号对辩手收口了，这里补一道，两种模式行为一致。
+  function maskPhone(p) {
+    return String(p || '').replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2');
+  }
+  function canSeePhone(m) {
+    if (typeof Auth !== 'undefined' && Auth && Auth.isAdmin && Auth.isAdmin()) return true;
+    if (Store.isLeader()) return true;
+    var s = Store.getSession ? Store.getSession() : null;
+    return !!(s && s.memberId && m && s.memberId === m.id);
+  }
+
   function listRows(list) {
     if (!list.length) {
       return '<div class="empty" style="padding:36px 16px;">没有符合条件的队员。<br>换个筛选条件，或添加新队员。</div>';
@@ -95,7 +107,7 @@
       var degreeChip = degree ? '<span class="chip">' + degree + '</span>' : '';
       var hasAccount = !!Store.findAccountByMember(m.id);
       var eventCount = Store.eventsOfMember(m.id).length;
-      var contact = m.phone ? ' · ' + UI.esc(m.phone) : '';
+      var contact = m.phone ? ' · ' + UI.esc(canSeePhone(m) ? m.phone : maskPhone(m.phone)) : '';
       return '<div class="list-row">' +
         '<span class="asg-avatar">' + UI.esc(String(m.name || '?').slice(0, 1)) + '</span>' +
         '<div class="list-main">' +

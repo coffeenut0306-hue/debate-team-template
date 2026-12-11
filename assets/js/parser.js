@@ -43,7 +43,9 @@
     while ((m = re1.exec(text))) {
       out.push({ index: m.index, end: m.index + m[0].length, iso: mkISO(+m[1], +m[2], +m[3]) });
     }
-    // 没写年份的「12月6日」：按今年算，若明显早于当前月则算明年（跨年赛程常见）
+    // 没写年份的「12月6日」：默认今年。只有「确实已经过去好几个月」才顺延到明年。
+    // 不能只看月份：12 月导本赛季章程时，11 月 1 日会被算成明年的 11 月 1 日，整整错一年。
+    var PAST_KEEP_DAYS = 120;
     var re2 = /(?:^|[^\d年./-])(\d{1,2})\s*月\s*(\d{1,2})\s*日/g;
     while ((m = re2.exec(text))) {
       var idx = m.index + m[0].indexOf(m[1]);
@@ -51,7 +53,8 @@
       var now = new Date();
       var mo = +m[1], day = +m[2];
       var year = now.getFullYear();
-      if (mo < now.getMonth() + 1) year += 1;
+      var guess = new Date(year, mo - 1, day);
+      if (guess < now && (now - guess) / 86400000 > PAST_KEEP_DAYS) year += 1;
       out.push({ index: idx, end: idx + (m[1] + '月' + m[2] + '日').length, iso: mkISO(year, mo, day) });
     }
     return out.sort(function (a, b) { return a.index - b.index; });
@@ -91,6 +94,17 @@
     var e = text.indexOf('\n', idx);
     if (e < 0) e = text.length;
     return [s, e];
+  }
+
+  // 从某位置往后取下一行（没有下一行就返回 null）
+  function nextLine(text, from) {
+    var e = text.indexOf('\n', from);
+    if (e < 0) return null;
+    var s = e + 1;
+    if (s >= text.length) return null;
+    var e2 = text.indexOf('\n', s);
+    if (e2 < 0) e2 = text.length;
+    return [s, e2];
   }
 
   // 同一行里的复合写法要合成一个节点。
@@ -182,6 +196,20 @@
           var dseg = text.slice(dlb2[0], dlb2[1]);
           if (!time) time = findTime(dseg, 0, dseg.length);
           if (!opponent) opponent = findOpponent(dseg, 0, dseg.length);
+        }
+      }
+
+      // 有的章程把「对阵 X」单独写在日期下面一行：往下再看两行，
+      // 碰到下一个轮次词就停（否则「对阵」会从下一场串过来）
+      if (!opponent) {
+        var from = d ? lineBounds(text, d.index)[1] : lb[1];
+        for (var k = 0; k < 2; k++) {
+          var nl = nextLine(text, from);
+          if (!nl || hitLines[nl[0]]) break;
+          var nseg = text.slice(nl[0], nl[1]);
+          opponent = findOpponent(nseg, 0, nseg.length);
+          if (opponent) break;
+          from = nl[1];
         }
       }
 

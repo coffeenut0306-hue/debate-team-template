@@ -296,17 +296,28 @@
   // 按名字合并，不做整体替换：同名轮次就地更新（只覆盖这次解析到的新值，
   // 已登记的晋级 / 淘汰结果保留）；本次没解析到的轮次原样留着。
   // 所以补一份「决赛改到 12/20」的章程，只会动决赛，不会把小组赛和复赛删掉。
+  // 老版本把「小组赛第一轮」拆成了「小组赛」，新版本叫「小组赛第 1 轮」。
+  // 不认别名的话，升级后再解析一次就会并存两条（一条老的空日期、一条新的）。
+  // 只把「容器名 + 第 1 轮」折回容器名；第 2 轮及以后本来就是独立节点。
+  function canonStage(name) {
+    var s = String(name || '').replace(/\s+/g, '');
+    var m = s.match(/^(小组赛|复赛|初赛)第1轮$/);
+    return m ? m[1] : s;
+  }
+
   function applyStages(ev, nodes) {
     var list = (ev.schedule || []).map(function (s) { return Object.assign({}, s); });
     var byName = {};
-    list.forEach(function (s) { byName[s.name] = s; });
+    list.forEach(function (s) { byName[canonStage(s.name)] = s; });
     var order = {};
     list.forEach(function (s, i) { order[s.id] = i; });
 
     var added = 0, updated = 0;
     nodes.forEach(function (n) {
-      var prev = byName[n.name];
+      var prev = byName[canonStage(n.name)];
       if (prev) {
+        // 老节点名更笼统时顺手换成新的具体名（小组赛 → 小组赛第 1 轮）
+        if (n.name && n.name !== prev.name && canonStage(n.name) === canonStage(prev.name)) prev.name = n.name;
         // 解析不到就不要覆盖：改期、对手、场地都可能比章程更准
         prev.date = n.date || prev.date || '';
         prev.time = n.time || prev.time || '';
@@ -324,7 +335,7 @@
         venue: n.venue || '',
         outcome: 'pending'
       };
-      byName[n.name] = row;
+      byName[canonStage(n.name)] = row;
       list.push(row);
       added++;
     });

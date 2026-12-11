@@ -81,7 +81,7 @@
           '<div class="import-status" id="adm-err" style="' + (adminMsg ? '' : 'display:none;') + '">' + UI.esc(adminMsg) + '</div>' +
           '<div class="import-actions" style="margin-top:14px;">' +
             '<button class="btn btn-primary" type="submit" id="adm-login">进入后台</button>' +
-            '<span class="import-hint">口令不在页面里展示；忘记口令需要改源码里的哈希或重置演示数据</span>' +
+            '<span class="import-hint">口令只保存摘要，页面无法回显。忘记后无法在页面里找回：没改过口令的账号，由部署者把源码里的初始口令换掉并调高 ADMIN_SEED_VER 后重新部署；已经改过又忘了，只能清空本站浏览器数据重新初始化（业务数据先导一份完整快照）。</span>' +
           '</div>' +
         '</form>' +
       '</div>';
@@ -175,7 +175,7 @@
   }
 
   // 导入快照前，先把「拿什么覆盖什么」摆清楚
-  function snapPreviewHtml(snapCounts, current, exportedAt, cloudOn) {
+  function snapPreviewHtml(snapCounts, current, exportedAt, cloudOn, redacted) {
     var fields = [
       ['账号', 'accounts'], ['队员', 'members'], ['赛事', 'events'],
       ['模辩', 'matches'], ['通知', 'notifications'], ['空闲时段', 'freetimes']
@@ -184,6 +184,13 @@
         '<div><b>快照已读取</b>' +
           (exportedAt ? '<span class="adm-muted">导出时间 ' + UI.esc(fmtWhen(exportedAt)) + '</span>' : '') +
         '</div></div>' +
+      (redacted
+        ? '<div class="import-status tone-warn" style="margin:10px 0;">' +
+            '<b>这是业务备份（顶栏「导出备份」导出的那种），不含账号口令。</b><br>' +
+            '赛事、队员、赛制、模辩、通知会被这份文件替换；<b>本机已有账号的登录口令保持不变</b>，不会把谁锁在门外。' +
+            '备份里新增的账号需要领队或管理员在「队伍管理」里重置口令后才能登录。' +
+          '</div>'
+        : '') +
       '<div class="list-sub" style="margin-bottom:8px;">' +
         (cloudOn
           ? '确认后会整份写入云端数据库（单事务，中途失败不留半截数据）。覆盖后想回退，再导入一次旧快照即可。'
@@ -197,7 +204,8 @@
         }).join('') +
       '</table></div>' +
       '<div class="import-actions" style="margin-top:12px;">' +
-        '<button class="btn btn-primary" id="adm-snap-apply">确认用快照覆盖</button>' +
+        '<button class="btn btn-primary" id="adm-snap-apply">' +
+          (redacted ? '确认导入业务数据' : '确认用快照覆盖') + '</button>' +
         '<button class="btn" id="adm-snap-cancel">取消</button>' +
         '<span class="import-hint">' +
           (cloudOn ? '写入云端后全队立即生效，管理员账号不会被顶掉' : '导入后需要重新登录') +
@@ -779,7 +787,7 @@
             return;
           }
           pendingSnap = obj;
-          if (snapPreview) snapPreview.innerHTML = snapPreviewHtml(ins.counts, Store.counts(), ins.exportedAt, cloudOn);
+          if (snapPreview) snapPreview.innerHTML = snapPreviewHtml(ins.counts, Store.counts(), ins.exportedAt, cloudOn, !!ins.redacted);
           setSnapStatus('已读取「' + f.name + '」，核对下面数字后再确认覆盖。', 'warn');
         };
         fr.onerror = function () { setSnapStatus('读取文件失败', 'err'); };
@@ -799,6 +807,12 @@
 
       // 云端模式：整份写进数据库（服务端一个事务，失败不留半截数据）
       if (cloudOn) {
+        // 业务备份没有账号口令：整份写进云端等于把全队口令清空，谁都登不进。
+        var insNow = Store.inspectSnapshot(pendingSnap);
+        if (insNow.ok && insNow.redacted) {
+          setSnapStatus('这是业务备份（不含账号口令），不能写入云端：整份导入会把云端账号的口令清空，全队都登不进去。换环境或回滚请用「导出全部数据」的完整快照。', 'err');
+          return;
+        }
         if (!global.confirm('确认用这份快照覆盖云端数据？\n云端现有的队员、赛事、赛制、模辩、通知会被替换。')) return;
         var btn = UI.$('#adm-snap-apply');
         if (btn) { btn.disabled = true; btn.textContent = '正在写入云端…'; }
@@ -822,8 +836,18 @@
       if (!r.ok) { setSnapStatus(r.error, 'err'); return; }
       pendingSnap = null;
       if (snapPreview) snapPreview.innerHTML = '';
-      setSnapStatus('已导入快照：账号 ' + r.counts.accounts + ' · 队员 ' + r.counts.members +
-        ' · 赛事 ' + r.counts.events + '。管理员口令已恢复为本机初始口令，请重新登录后台。', 'ok');
+      var base = '已导入' + (r.redacted ? '业务数据' : '快照') + '：账号 ' + r.counts.accounts +
+        ' · 队员 ' + r.counts.members + ' · 赛事 ' + r.counts.events + '。';
+      if (r.redacted) {
+        base += r.accountsAdded
+          ? '其中 ' + r.accountsAdded + ' 个新账号还没有口令，需要重置后才能登录。'
+          : '所有账号口令均未改动。';
+      } else {
+        base += r.adminReset
+          ? '管理员口令已恢复为本机初始口令，请重新登录后台。'
+          : '管理员口令未改动，请重新登录。';
+      }
+      setSnapStatus(base, 'ok');
       UI.toast('已导入快照：账号 ' + r.counts.accounts + ' · 队员 ' + r.counts.members + ' · 赛事 ' + r.counts.events);
       global.Router.refresh();
     });

@@ -9,7 +9,7 @@
   <!-- 构建标记：页面被缓存成旧版时能提示用户刷新，而不是让人以为「改了没生效」 -->
   <script>
     (function () {
-      var BUILD = '2026-12-12.skd1';
+      var BUILD = '2026-12-12.skd2';
       try {
         var seen = localStorage.getItem('sf-build-seen');
         if (seen && seen !== BUILD) {
@@ -110,7 +110,7 @@
       <div class="more-menu" id="more-menu">
         <button class="link-btn" id="btn-switch" style="display:none;">退出登录</button>
         <a class="link-btn" href="docs/manual/index.html" target="_blank" rel="noopener" title="打开使用手册（新标签页）">使用手册</a>
-        <button class="link-btn" id="btn-export" title="把全部数据下载成一个 JSON 文件">导出备份</button>
+        <button class="link-btn" id="btn-export" title="把业务数据导出成 JSON 备份（不含账号口令）">导出备份</button>
         <button class="link-btn" id="btn-reset" title="清空并恢复为演示数据">恢复演示</button>
       </div>
       <button class="more-btn" id="btn-more" aria-label="更多操作" title="更多">⋯</button>
@@ -140,15 +140,15 @@
   <!-- PDF.js：本地自带，不走任何外部 CDN -->
   <script src="brand.js?v=1"></script>
   <script src="assets/vendor/pdfjs/pdf.min.js?v=13"></script>
-  <script src="assets/js/store.js?v=18"></script>
-  <script src="assets/js/auth.js?v=18"></script>
+  <script src="assets/js/store.js?v=19"></script>
+  <script src="assets/js/auth.js?v=19"></script>
   <script src="adapters/cloudbase/config.js?v=1"></script>
   <script src="adapters/cloudbase/transport.js?v=1"></script>
-  <script src="adapters/cloudbase/bridge.js?v=2"></script>
+  <script src="adapters/cloudbase/bridge.js?v=3"></script>
   <script src="assets/js/util.js?v=13"></script>
   <script src="assets/js/filestore.js?v=13"></script>
   <script src="assets/js/docs-widget.js?v=13"></script>
-  <script src="assets/js/parser.js?v=14"></script>
+  <script src="assets/js/parser.js?v=15"></script>
   <script src="assets/js/free-time.js?v=14"></script>
   <script src="assets/js/ics.js?v=15"></script>
   <script src="assets/js/importer.js?v=13"></script>
@@ -156,11 +156,11 @@
   <script src="assets/js/views/home-view.js?v=14"></script>
   <script src="assets/js/views/event-view.js?v=13"></script>
   <script src="assets/js/views/calendar-view.js?v=14"></script>
-  <script src="assets/js/views/parse-view.js?v=15"></script>
+  <script src="assets/js/views/parse-view.js?v=16"></script>
   <script src="assets/js/views/match-view.js?v=14"></script>
-  <script src="assets/js/views/team-view.js?v=18"></script>
+  <script src="assets/js/views/team-view.js?v=19"></script>
   <script src="assets/js/views/notify-view.js?v=13"></script>
-  <script src="assets/js/views/admin-view.js?v=17"></script>
+  <script src="assets/js/views/admin-view.js?v=18"></script>
   <script src="assets/js/router.js?v=14"></script>
   <script src="assets/js/app.js?v=16"></script>
 </body>

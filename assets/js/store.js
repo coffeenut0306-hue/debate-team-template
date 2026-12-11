@@ -431,6 +431,69 @@
     return null;
   }
 
+
+  // ---------- 脱敏备份的合并导入 ----------
+  // 顶栏「导出备份」导出的文件里，账号只剩姓名/角色/绑定关系，没有盐和哈希。
+  // 整份替换的后果是「人人有账号、人人没口令」：名单显示已开通，登录全报密码错误。
+  // 所以这类文件一律走合并：本机已有的账号保留原口令，本机没有的建号但标记待设口令。
+  function isRedactedPayload(meta, data) {
+    if (meta && meta.redacted) return true;
+    var list = (data && data.accounts) || [];
+    if (!list.length) return false;
+    return list.every(function (a) { return a && !a.hash && !a.salt; });
+  }
+
+  function mergeRedactedAccounts(incoming, local) {
+    var byName = {};
+    (local || []).forEach(function (a) {
+      if (a && a.username) byName[String(a.username).toLowerCase()] = a;
+    });
+    var added = 0, kept = 0, seen = {};
+    var out = (incoming || []).map(function (inc) {
+      var key = String(inc.username || '').toLowerCase();
+      seen[key] = true;
+      var mine = byName[key];
+      if (mine) {
+        var hasPw = !!(mine.hash && mine.salt);
+        if (hasPw) kept++;
+        return {
+          id: mine.id,
+          username: mine.username,
+          role: inc.role || mine.role,
+          memberId: inc.memberId || mine.memberId || null,
+          name: inc.name || mine.name,
+          salt: mine.salt || '',
+          hash: mine.hash || '',
+          needsPw: !hasPw,
+          pwSetByUser: !!mine.pwSetByUser,
+          seedVer: mine.seedVer,
+          provider: mine.provider || 'local',
+          createdAt: mine.createdAt || stamp()
+        };
+      }
+      added++;
+      return {
+        id: uid('acc'),
+        username: inc.username,
+        role: inc.role || 'debater',
+        memberId: inc.memberId || null,
+        name: inc.name || inc.username,
+        salt: '',
+        hash: '',
+        needsPw: true,
+        provider: 'local',
+        createdAt: stamp()
+      };
+    });
+    // 本机有、备份里没有的账号（典型是管理员）不能因为导入而消失
+    (local || []).forEach(function (a) {
+      if (!a || !a.username) return;
+      if (seen[String(a.username).toLowerCase()]) return;
+      out.push(a);
+    });
+    return { accounts: out, added: added, kept: kept };
+  }
+
   function countsOf(s) {
     s = s || {};
     return {
@@ -1740,7 +1803,10 @@
     inspectSnapshot: function (obj) {
       var p = payloadOf(obj);
       if (!p) return { ok: false, error: '这不是本应用的快照文件' };
-      return { ok: true, counts: countsOf(p.data), exportedAt: p.meta.exportedAt || '' };
+      return {
+        ok: true, counts: countsOf(p.data), exportedAt: p.meta.exportedAt || '',
+        redacted: isRedactedPayload(p.meta, p.data)
+      };
     },
 
     // needsAdmin: 由调用方传 Auth.ensureAdminAccount，保证导入后管理员不会被锁在门外
@@ -1752,21 +1818,44 @@
         return { ok: false, error: '快照内容为空或结构不对，已中止（原数据未改动）' };
       }
 
+      var redacted = isRedactedPayload(p.meta, payload);
+      var curAdmin = (state.accounts || []).filter(function (a) { return a.role === 'admin'; })[0] || null;
+
       var next = migrate(clone(payload));
       // 快照里的当前赛事可能已不存在：指向第一个，没有就置空，否则详情页会白屏
       if (!next.events.some(function (e) { return e.id === next.currentEventId; })) {
         next.currentEventId = next.events.length ? next.events[0].id : '';
       }
 
+      // 业务备份走合并：账号口令以本机为准，绝不清空
+      var added = 0, kept = 0;
+      if (redacted) {
+        var m = mergeRedactedAccounts(next.accounts || [], state.accounts || []);
+        next.accounts = m.accounts;
+        added = m.added;
+        kept = m.kept;
+      }
+
+      // 管理员：只有「快照里的凭据和本机不一样」才恢复成本机初始口令。
+      // 导自己刚导出的完整快照时两者相同，口令不该被悄悄打回公开值。
+      var incAdmin = (next.accounts || []).filter(function (a) { return a.role === 'admin'; })[0] || null;
+      var adminReset = false;
+      if (!redacted) {
+        adminReset = !(curAdmin && incAdmin && incAdmin.salt && incAdmin.hash &&
+          incAdmin.salt === curAdmin.salt && incAdmin.hash === curAdmin.hash);
+      }
+
       state = next;
       save();
       // 队伍会话可能指向已被替换的队员，直接清掉，让人重新登录一次
       Store.logout();
-      // true = 这是别人的快照，本机不知道里面的管理员口令，恢复成本机初始口令，
-      // 否则导入完就进不去后台了（界面会一并提示这件事）
-      if (typeof needsAdmin === 'function') needsAdmin(true);
+      if (typeof needsAdmin === 'function') needsAdmin(adminReset);
 
-      return { ok: true, counts: countsOf(state) };
+      return {
+        ok: true, counts: countsOf(state),
+        redacted: redacted, adminReset: adminReset,
+        accountsAdded: added, passwordsKept: kept
+      };
     },
 
     // mode: 'content' 只清业务数据（账号、队员保留）；'all' 连队员一起清，只留管理员号

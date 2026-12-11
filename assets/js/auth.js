@@ -236,6 +236,11 @@
     var acc = Store.findAccount(u);
     if (!acc) return { ok: false, error: '账号不存在，账号为你的真实姓名' };
     if (acc.role === 'admin') return { ok: false, error: '这是管理员账号，请从右上角「管理后台」进入' };
+    // 账号在、但没有口令（典型：导入了不含账号口令的业务备份）：
+    // 不能报「密码不正确」把人绕死，得说清楚该找谁重置。
+    if (!acc.salt || !acc.hash) {
+      return { ok: false, error: '这个账号还没有设置登录口令，请让领队或管理员在「队伍管理」里重置后再登录' };
+    }
     if (digest(p, acc.salt) !== acc.hash) return { ok: false, error: '密码不正确，密码为你的学号' };
 
     var memberId = acc.memberId;
@@ -369,6 +374,7 @@
 
     var acc = Store.findAccount(u);
     if (!acc || acc.role !== 'admin') return { ok: false, error: '非管理员账号' };
+    if (!acc.salt || !acc.hash) return { ok: false, error: '管理员账号没有可用口令，需要部署者按文档恢复初始口令' };
     if (digest(p, acc.salt) !== acc.hash) return { ok: false, error: '口令不正确' };
 
     var s = { username: acc.username, at: Date.now() };
