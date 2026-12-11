@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>四方辩论 · 使用手册</title>
+<style>
+  :root{
+    --ink:#1f2a30; --ink-2:#556169; --ink-3:#8a949b;
+    --line:#e3e9ee; --line-2:#eef2f5;
+    --primary:#0f766e; --primary-weak:#e6f4f2;
+    --bg:#f5f8fa; --card:#ffffff;
+    --amber:#b45309; --amber-bg:#fff7ed;
+    --sans:"PingFang SC","Microsoft YaHei","Source Han Sans SC","Noto Sans CJK SC",-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--sans); font-size:15px; line-height:1.85;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--primary); text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  /* ---------- 版式：左侧目录 + 正文 ---------- */
+  .layout{display:grid; grid-template-columns:250px minmax(0,1fr); gap:0; max-width:1240px; margin:0 auto;}
+  .toc{
+    position:sticky; top:0; align-self:start; height:100vh; overflow:auto;
+    padding:34px 20px 40px 28px; border-right:1px solid var(--line);
+    background:rgba(255,255,255,.75); backdrop-filter:blur(6px);
+  }
+  .toc-brand{display:flex; align-items:center; gap:9px; margin-bottom:6px;}
+  .toc-brand svg{width:24px; height:24px; color:var(--primary); flex:0 0 auto;}
+  .toc-brand b{font-size:15px; letter-spacing:.1em;}
+  .toc-sub{font-size:11.5px; color:var(--ink-3); letter-spacing:.08em; margin:0 0 22px 33px;}
+  .toc-open{display:inline-block; margin:0 0 16px 33px; padding:5px 11px; font-size:12px; letter-spacing:.06em;
+    color:var(--primary); background:#fff; border:1px solid var(--line); border-radius:999px;}
+  .toc-open[hidden]{display:none;}
+  .toc-open:hover{text-decoration:none; border-color:var(--primary); background:var(--primary-weak);}
+  .toc ol{list-style:none; margin:0; padding:0; font-size:13.5px;}
+  .toc ol li{margin:0;}
+  .toc ol a{display:block; padding:5px 8px 5px 10px; color:var(--ink-2); border-left:2px solid transparent; border-radius:0 4px 4px 0;}
+  .toc ol a:hover{background:var(--primary-weak); color:var(--primary); text-decoration:none; border-left-color:var(--primary);}
+  .toc .grp{margin-top:14px; font-size:11px; letter-spacing:.14em; color:var(--ink-3); padding-left:10px;}
+
+  main{padding:40px 52px 96px; min-width:0;}
+  .doc{max-width:840px;}
+
+  /* ---------- 封面 ---------- */
+  .cover{border-bottom:1px solid var(--line); padding-bottom:26px; margin-bottom:34px;}
+  .cover-mark{display:inline-flex; align-items:center; gap:12px; color:var(--primary);}
+  .cover-mark svg{width:40px; height:40px;}
+  .cover h1{font-size:31px; letter-spacing:.06em; margin:16px 0 6px; line-height:1.35;}
+  .cover .lead{color:var(--ink-2); font-size:15px; margin:0 0 18px;}
+  .meta{display:flex; flex-wrap:wrap; gap:8px 26px; font-size:12.5px; color:var(--ink-3);}
+  .meta b{color:var(--ink-2); font-weight:600;}
+
+  h2{
+    font-size:21px; letter-spacing:.04em; margin:52px 0 8px; padding-top:16px;
+    border-top:1px solid var(--line); scroll-margin-top:18px;
+  }
+  h2 .no{color:var(--primary); font-size:14px; letter-spacing:.14em; display:block; margin-bottom:2px; font-weight:600;}
+  h3{font-size:16.5px; margin:30px 0 8px; letter-spacing:.03em; scroll-margin-top:18px;}
+  h4{font-size:14.5px; margin:20px 0 6px; color:var(--ink);}
+  p{margin:9px 0;}
+  .muted{color:var(--ink-2);}
+  .small{font-size:13px;}
+  ul,ol{padding-left:22px; margin:8px 0;}
+  li{margin:4px 0;}
+  code{background:#f1f5f7; border:1px solid var(--line-2); border-radius:4px; padding:1px 5px; font-size:12.8px; font-family:ui-monospace,Consolas,"Courier New",monospace;}
+
+  /* ---------- 表格 ---------- */
+  table{width:100%; border-collapse:collapse; margin:14px 0 6px; font-size:13.6px; background:var(--card);}
+  th,td{text-align:left; padding:9px 12px; border:1px solid var(--line); vertical-align:top;}
+  th{background:#f7fafb; font-weight:600; color:var(--ink); white-space:nowrap;}
+  tbody tr:nth-child(even) td{background:#fbfcfd;}
+
+  /* ---------- 截图 ---------- */
+  figure{margin:18px 0 22px;}
+  figure img{width:100%; display:block; border:1px solid var(--line); border-radius:10px; background:#fff;
+    box-shadow:0 6px 18px rgba(31,42,48,.06);}
+  figcaption{font-size:12.5px; color:var(--ink-3); margin-top:8px; letter-spacing:.02em;}
+
+  /* ---------- 卡片 / 步骤 ---------- */
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0;}
+  .box{border:1px solid var(--line); background:var(--card); border-radius:10px; padding:12px 15px;}
+  .box b{display:block; font-size:13.5px; margin-bottom:2px;}
+  .box span{font-size:13px; color:var(--ink-2);}
+
+  .steps{counter-reset:s; list-style:none; padding:0; margin:12px 0 4px;}
+  .steps > li{counter-increment:s; position:relative; padding:0 0 12px 34px; margin:0;}
+  .steps > li::before{
+    content:counter(s); position:absolute; left:0; top:2px;
+    width:22px; height:22px; border-radius:50%; background:var(--primary-weak); color:var(--primary);
+    font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center;
+  }
+  .steps > li::after{content:""; position:absolute; left:11px; top:26px; bottom:2px; width:1px; background:var(--line);}
+  .steps > li:last-child::after{display:none;}
+  .steps b{font-weight:600;}
+  .steps .see{display:block; color:var(--primary); font-size:13px; margin-top:2px;}
+
+  .callout{border-left:3px solid var(--primary); background:linear-gradient(90deg,var(--primary-weak),rgba(230,244,242,.25));
+    padding:10px 14px; border-radius:0 8px 8px 0; margin:16px 0; font-size:13.8px;}
+  .callout.warn{border-left-color:#d97706; background:linear-gradient(90deg,var(--amber-bg),rgba(255,247,237,.3));}
+  .callout b{font-weight:600;}
+
+  /* ---------- 闭环示意图 ---------- */
+  .flow{display:flex; align-items:stretch; gap:8px; margin:18px 0; flex-wrap:wrap;}
+  .flow .node{flex:1 1 0; min-width:104px; background:var(--card); border:1px solid var(--line); border-radius:10px;
+    padding:10px 8px; text-align:center;}
+  .flow .node b{display:block; font-size:13.5px;}
+  .flow .node span{font-size:11.5px; color:var(--ink-3);}
+  .flow .arrow{align-self:center; color:var(--ink-3); font-size:14px;}
+
+  details{border:1px solid var(--line); background:var(--card); border-radius:8px; padding:10px 14px; margin:10px 0;}
+  details summary{cursor:pointer; font-size:14px; font-weight:600;}
+  details[open] summary{margin-bottom:6px;}
+  details p:last-child{margin-bottom:4px;}
+
+  .tagline{display:inline-block; font-size:11.5px; letter-spacing:.08em; color:var(--primary);
+    background:var(--primary-weak); border-radius:999px; padding:2px 10px; margin-right:6px;}
+  .tagline.gray{color:var(--ink-2); background:#eef2f5;}
+
+  footer{margin-top:56px; padding-top:16px; border-top:1px solid var(--line); color:var(--ink-3); font-size:12.5px;}
+
+  /* ---------- 手机 / 打印 ---------- */
+  @media (max-width:900px){
+    .layout{display:block;}
+    .toc{position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); padding:20px 22px;}
+    .toc ol{columns:2; column-gap:18px;}
+    main{padding:26px 20px 72px;}
+    .cover h1{font-size:25px;}
+    .grid{grid-template-columns:1fr;}
+    .flow .node{min-width:88px;}
+  }
+  @media print{
+    body{background:#fff; font-size:11pt;}
+    .toc{display:none;}
+    .layout{display:block; max-width:none;}
+    main{padding:0;}
+    h2{page-break-after:avoid;}
+    figure{page-break-inside:avoid;}
+    figure img{box-shadow:none;}
+    a{color:inherit;}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <nav class="toc">
+    <div class="toc-brand">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <rect x="2" y="2" width="9.2" height="9.2" rx="2.4"></rect>
+        <rect x="12.8" y="2" width="9.2" height="9.2" rx="2.4" opacity=".5"></rect>
+        <rect x="2" y="12.8" width="9.2" height="9.2" rx="2.4" opacity=".5"></rect>
+        <rect x="12.8" y="12.8" width="9.2" height="9.2" rx="2.4"></rect>
+      </svg>
+      <b>四方辩论</b>
+    </div>
+    <div class="toc-sub">使用手册 · v2</div>
+    <a class="toc-open" id="open-site" href="../../index.html" target="_blank" rel="noopener" hidden>打开演示站点 →</a>
+    <ol>
+      <li><a href="#read">0　怎么读这份手册</a></li>
+      <li><a href="#overview">1　产品概览</a></li>
+      <li><a href="#map">2　页面地图与权限</a></li>
+      <li><a href="#start">3　五分钟上手</a></li>
+      <div class="grp">功能详解</div>
+      <li><a href="#f-event">4　赛事管理</a></li>
+      <li><a href="#f-detail">5　赛事详情</a></li>
+      <li><a href="#f-calendar">6　赛历</a></li>
+      <li><a href="#f-parse">7　章程解析</a></li>
+      <li><a href="#f-match">8　约模辩</a></li>
+      <li><a href="#f-team">9　队伍与空闲</a></li>
+      <li><a href="#f-notify">10　通知</a></li>
+      <li><a href="#f-admin">11　管理后台</a></li>
+      <li><a href="#f-app">12　手机与主题</a></li>
+      <div class="grp">演示与运维</div>
+      <li><a href="#demo">13　演示脚本</a></li>
+      <li><a href="#data">14　数据与备份</a></li>
+      <li><a href="#faq">15　常见问题</a></li>
+      <li><a href="#limits">16　已知边界</a></li>
+      <li><a href="#appendix">附录</a></li>
+    </ol>
+  </nav>
+
+  <main>
+  <div class="doc">
+
+    <!-- ================= 封面 ================= -->
+    <header class="cover">
+      <div class="cover-mark">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="2" y="2" width="9.2" height="9.2" rx="2.4"></rect>
+          <rect x="12.8" y="2" width="9.2" height="9.2" rx="2.4" opacity=".5"></rect>
+          <rect x="2" y="12.8" width="9.2" height="9.2" rx="2.4" opacity=".5"></rect>
+          <rect x="12.8" y="12.8" width="9.2" height="9.2" rx="2.4"></rect>
+        </svg>
+        <span class="tagline">辩手协作平台</span>
+      </div>
+      <h1>四方辩论 · 使用手册</h1>
+      <p class="lead">从章程到赛历、从约模辩到人员与资料，一支校辩论队日常用得上的事，都在这里。本手册按「先看懂 → 再上手 → 逐项查」的顺序写，每个功能都配了真实界面截图和可照着走的演示步骤。</p>
+      <div class="meta">
+        <span><b>版本</b> v2（2026-12-11）</span>
+        <span><b>适用</b> 示例队伍 · 队务管理站</span>
+        <span><b>读者</b> 领队 / 辩手 / 管理员</span>
+        <span><b>终端</b> 电脑浏览器优先，手机可用</span>
+      </div>
+    </header>
+
+    <!-- ================= 0 ================= -->
+    <h2 id="read"><span class="no">SECTION 00</span>怎么读这份手册</h2>
+    <p>不用从头读到尾。按你的身份挑一条线就够：</p>
+    <div class="grid">
+      <div class="box"><b>我是领队</b><span>读第 3 章走一遍流程，再按第 4–8 章用；第 13 章的三套演示脚本可以直接照着开会演示。</span></div>
+      <div class="box"><b>我是辩手</b><span>只需要会三件事：报名、报空闲、看赛历。读第 3 章 + 第 6 / 8 / 9 章即可。</span></div>
+      <div class="box"><b>我是管理员</b><span>先读第 11 章，再回第 14 章看备份与清空，避免误删队里的数据。</span></div>
+      <div class="box"><b>我只是想看看</b><span>直接跳到第 13 章「演示脚本」，用演示账号十分钟走完全部功能。</span></div>
+    </div>
+
+    <h3>约定</h3>
+    <ul>
+      <li><b>界面元素</b>用「」括起，例如「+ 新建赛事」，和屏幕上看到的文字一致。</li>
+      <li><b>操作路径</b>写成 <code>赛事 → 查看详情</code>，即先点顶部导航「赛事」，再点卡片上的按钮。</li>
+      <li>截图均为<b>本地演示模式</b>（内置演示数据），真实云端界面除了顶部状态标签，其余一致。</li>
+      <li>标 <b>领队</b> 的功能只有领队或管理员能看到；标 <b>全员</b> 的功能登录即可用。</li>
+    </ul>
+    <div class="callout"><b>关于本版的一处改动：</b>品牌区原来的学校校徽与校名字标图片已全部移除，改为纯几何的「四方格」标记（四格 = 四方辩论），应用图标、登录页、浏览器标签同步换新。页面里不再出现任何学校徽标素材；队伍名称仍是文字，可在数据里改（见附录 B）。</div>
+
+    <!-- ================= 1 ================= -->
+    <h2 id="overview"><span class="no">SECTION 01</span>产品概览</h2>
+    <p>四方辩论不是一个"更漂亮的 Excel"，它只解决辩论队里最常卡住的四件事：<b>赛制看不懂、约模辩靠传话、赛程散在聊天记录里、队员信息各自为政</b>。所以整个产品的骨架是一条闭环，而不是一堆并列的功能：</p>
+
+    <div class="flow">
+      <div class="node"><b>章程</b><span>主办方 PDF / 截图</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>赛制</b><span>环节、时长、评分</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>辩位</b><span>谁打几辩、干什么</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>约模辩</b><span>空闲 → 共同空档</span></div>
+      <div class="arrow">→</div>
+      <div class="node"><b>同步</b><span>赛历 / 通知 / .ics</span></div>
+    </div>
+
+    <p>这条链的每一环都在同一个站点里完成，数据只录一次：章程解析出的赛程会进赛历，赛历里的安排会推成通知，模辩确认后会同步给参赛选手和领队。</p>
+
+    <h3>四个核心能力</h3>
+    <table>
+      <thead><tr><th style="width:132px">能力</th><th>一句话说明</th><th style="width:150px">入口</th></tr></thead>
+      <tbody>
+        <tr><td><b>章程解析</b></td><td>把主办方的 PDF / Word / txt / 微信截图丢进去，自动抽出环节、时长与评分规则，并把辩位画出来</td><td>顶部「解析」（领队）</td></tr>
+        <tr><td><b>赛历同屏</b></td><td>正赛和模辩画在一张月历上，点日期看当天安排，领队可就地改期，一键导出手机日历</td><td>顶部「赛历」</td></tr>
+        <tr><td><b>约模辩</b></td><td>队员用一句话报空闲（"除了周三晚上都行"），系统折算成具体时段、算全员共同空档、查冲突</td><td>顶部「模辩」</td></tr>
+        <tr><td><b>队务台账</b></td><td>队员、履历、报名审核、评委、会议号、资料库集中管理，可整体导出备份</td><td>顶部「队伍管理」/「赛事」</td></tr>
+      </tbody>
+    </table>
+
+    <!-- ================= 2 ================= -->
+    <h2 id="map"><span class="no">SECTION 02</span>页面地图与权限</h2>
+    <p>全站 9 个页面，地址栏形如 <code>…/#/calendar</code>，可以直接收藏或发到群里。</p>
+    <table>
+      <thead><tr><th style="width:110px">页面</th><th style="width:96px">地址</th><th style="width:96px">谁能进</th><th>用来做什么</th></tr></thead>
+      <tbody>
+        <tr><td>登录 / 注册</td><td><code>#/login</code></td><td>—</td><td>领队用队务账号登录；辩手用「姓名 + 学号」自助注册入队</td></tr>
+        <tr><td>赛事管理</td><td><code>#/</code></td><td>全员</td><td>联赛列表、赛程链、报名状态，首页看全局</td></tr>
+        <tr><td>赛事详情</td><td><code>#/event</code></td><td>全员</td><td>单场赛事的赛程、会议信息、评委、资料库、报名审核</td></tr>
+        <tr><td>赛历</td><td><code>#/calendar</code></td><td>全员</td><td>正赛 / 模辩双色月历，看当天、改期、导出 .ics</td></tr>
+        <tr><td>章程解析</td><td><code>#/parse</code></td><td><b>领队</b></td><td>解析章程、抽赛制、画辩位、归档原文</td></tr>
+        <tr><td>约模辩</td><td><code>#/match</code></td><td>全员</td><td>发起模辩、报空闲、共同空档、确认与同步</td></tr>
+        <tr><td>队伍 / 参赛信息</td><td><code>#/team</code></td><td>全员</td><td>领队看到「队伍管理」，辩手看到「参赛信息」</td></tr>
+        <tr><td>通知</td><td><code>#/notify</code></td><td>全员</td><td>集结、报名、模辩待办三类消息</td></tr>
+        <tr><td>管理后台</td><td><code>#/admin</code></td><td><b>管理员</b></td><td>账号增删改、改角色、重置口令、批量导入、备份与清空</td></tr>
+      </tbody>
+    </table>
+
+    <h3>三种身份</h3>
+    <table>
+      <thead><tr><th style="width:110px">身份</th><th style="width:150px">怎么来的</th><th>能做什么</th></tr></thead>
+      <tbody>
+        <tr><td><b>领队</b></td><td>预置的队务账号，口令由队里保管</td><td>全部队务功能：建赛事、解析章程、审核报名、改赛期、发起模辩、管理队员、看全队空闲</td></tr>
+        <tr><td><b>辩手</b></td><td>在登录页「注册」，账号 = 真实姓名，密码 = 学号</td><td>报名、报空闲、看赛历与资料、确认模辩时间、维护自己的履历</td></tr>
+        <tr><td><b>管理员</b></td><td>固定账号 <code>admin</code>，独立于队伍会话</td><td>管账号与角色、重置口令、批量导入、导出快照、清空数据</td></tr>
+      </tbody>
+    </table>
+    <div class="callout"><b>管理员和领队是两套会话。</b>退到管理后台不会把领队踢下线，反过来也一样；后台里做的事会直接写进队务数据，改之前想清楚。</div>
+
+    <!-- ================= 3 ================= -->
+    <h2 id="start"><span class="no">SECTION 03</span>五分钟上手</h2>
+    <p>下面四步走完，一场完整赛事就已经在系统里了。首次打开站点会看到登录页。</p>
+
+    <figure>
+      <img src="img/login.png" alt="登录页">
+      <figcaption>图 3-1　登录页：左侧队名与运行模式，右侧登录 / 注册两个页签；「演示账号」可展开</figcaption>
+    </figure>
+
+    <h3>3.1 先登录</h3>
+    <ol class="steps">
+      <li><b>领队</b>：在「登录」页签填入队务账号与口令，回车。<span class="see">看到顶部出现「领队端 · 你的名字」，导航多出「解析」。</span></li>
+      <li><b>辩手</b>：切到「注册」页签，姓名与学号填好即入队。<span class="see">注册成功自动登录，导航里没有「解析」。</span></li>
+      <li>页面底部标签写「本地演示模式：数据只保存在这台设备上」时，说明当前是离线演示；联网部署后这里显示云端状态。</li>
+    </ol>
+    <div class="callout warn"><b>口令与学号只在本机校验，不会被明文保存。</b>但"演示账号"区块是给试用准备的，正式上线后应删掉（见附录 B）。</div>
+
+    <h3>3.2 建第一场赛事</h3>
+    <ol class="steps">
+      <li>进 <code>赛事</code>，点右上「+ 新建赛事」，填名称、赛制、队伍人数与首轮日期。</li>
+      <li>创建后在卡片上点「查看详情」，进到这场赛事自己的工作台。</li>
+      <li>把主办方发来的会议号填进「比赛会议信息」，点「保存并通知全队」。</li>
+    </ol>
+
+    <h3>3.3 把章程喂进去</h3>
+    <ol class="steps">
+      <li>顶部「解析」，先选「解析到哪场赛事」——章程是按赛事归档的，不会互相覆盖。</li>
+      <li>左侧上传章程（PDF / Word / txt），右侧可补微信截图（会议号、评委、改期）。</li>
+      <li>点「解析并写入这场赛事」。<span class="see">下方出现赛制环节表与辩位图，赛程节点同步进赛历。</span></li>
+    </ol>
+
+    <h3>3.4 看赛历</h3>
+    <p>顶部「赛历」，正赛（琥珀色）和模辩（紫色）同屏。点任意日期看当天安排；右上「导出日历」生成 <code>.ics</code>，导进手机系统日历后自带提前提醒。</p>
+
+    <!-- ================= 4 ================= -->
+    <h2 id="f-event"><span class="no">SECTION 04</span>赛事管理（首页）</h2>
+    <p><b>它解决什么：</b>「我们这学期有几场、下一场什么时候、人凑齐了吗」——这三个问题应该一眼看到，而不是翻群聊。</p>
+
+    <figure>
+      <img src="img/home.png" alt="赛事管理首页">
+      <figcaption>图 4-1　赛事管理：每张卡片是一场赛事，赛程链、本轮对手、时间、招募进度并排显示</figcaption>
+    </figure>
+
+    <h3>卡片上读什么</h3>
+    <ul>
+      <li><b>状态标签</b>：「招募中」表示还在凑人，「备赛中」「进行中」「已结束」随赛程推进自动变。</li>
+      <li><b>赛程链</b>：小组赛 → 复赛第 1 轮 → 复赛第 2 轮 → 半决赛 → 决赛，当前这轮高亮，已打完的显示「晋级 / 淘汰」。</li>
+      <li><b>招募</b>：<code>3/4 人 · 缺 1</code>，一眼看出还差几个人。</li>
+      <li><b>待审核 N</b>：有辩手报名等你点「通过」。</li>
+    </ul>
+
+    <h4>常用操作（领队）</h4>
+    <table>
+      <thead><tr><th style="width:170px">操作</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>+ 新建赛事</td><td>填名称、赛制、人数、首轮日期；建完自动进详情页配置</td></tr>
+        <tr><td>报名 / 取消报名</td><td>辩手在卡片上直接报名，领队在详情页审核</td></tr>
+        <tr><td>去解析章程</td><td>没有赛制数据时的引导按钮，直达「解析」</td></tr>
+        <tr><td>查看详情</td><td>进入这场赛事的赛程、会议、评委、资料、报名</td></tr>
+      </tbody>
+    </table>
+    <div class="callout"><b>晋级 / 淘汰不在这里点。</b>赛程结果统一在「赛历」里登记，因为那里能看到日期上下文，登记完赛程链和通知会一起更新。</div>
+
+    <!-- ================= 5 ================= -->
+    <h2 id="f-detail"><span class="no">SECTION 05</span>赛事详情</h2>
+    <p><b>它解决什么：</b>一场比赛开打前需要确认的所有事——几点、在哪、谁来评、材料在哪、谁上场——集中在一页。</p>
+
+    <figure>
+      <img src="img/event.png" alt="赛事详情">
+      <figcaption>图 5-1　赛事详情：赛事信息 → 比赛会议信息 → 评委信息 → 赛事资料 → 赛程，按"开打前的顺序"排列</figcaption>
+    </figure>
+
+    <h3>五个区块</h3>
+    <table>
+      <thead><tr><th style="width:150px">区块</th><th>内容与操作</th><th style="width:88px">权限</th></tr></thead>
+      <tbody>
+        <tr><td><b>赛事信息</b></td><td>当前轮次、本轮对手、正赛时间、赛制名称、招募情况、评分规则；右上「在赛历中查看 →」跳转</td><td>全员看</td></tr>
+        <tr><td><b>比赛会议信息</b></td><td>会议号 + 入会密码，一键「复制会议号」；「修改会议信息」保存后自动通知全队</td><td>领队改</td></tr>
+        <tr><td><b>评委信息</b></td><td>姓名、单位 / 身份、备注（如"主评""赛前一周公布"），可增删</td><td>领队改</td></tr>
+        <tr><td><b>赛事资料</b></td><td>章程、立论稿、赛前材料：可直接传文件（PDF / Word / 图片），也可贴飞书文档或视频链接</td><td>全员归档</td></tr>
+        <tr><td><b>赛程</b></td><td>每轮一张条，登记「晋级 / 淘汰」，到点会进通知与赛历</td><td>领队登记</td></tr>
+      </tbody>
+    </table>
+
+    <h3>报名审核</h3>
+    <ol class="steps">
+      <li>辩手在赛事卡片上点「报名参加」，留下申请。</li>
+      <li>领队在详情页看到「待审核 N」，逐条「通过」或「驳回」。</li>
+      <li>通过后自动进参赛名单，赛历与模辩页的参赛选手默认取自这份名单。</li>
+    </ol>
+
+    <!-- ================= 6 ================= -->
+    <h2 id="f-calendar"><span class="no">SECTION 06</span>赛历</h2>
+    <p><b>它解决什么：</b>正赛和模辩原来分在两张表、两个群里，「这周到底有没有事」永远说不清。赛历把它们画在一张月历上。</p>
+
+    <figure>
+      <img src="img/calendar.png" alt="赛历">
+      <figcaption>图 6-1　赛历：正赛琥珀色、模辩紫色、晋级绿色、淘汰红色；下方是当月日程清单</figcaption>
+    </figure>
+
+    <h3>怎么用</h3>
+    <ol class="steps">
+      <li><b>看颜色</b>：正赛本轮、模辩、已晋级、已淘汰四种标记，右上图例可对照。</li>
+      <li><b>点日期</b>：弹出当天全部安排，能直接「去约模辩页」「赛事详情」，领队还能「改日期 / 时间」——改完自动通知队员。</li>
+      <li><b>翻月</b>：左上 ‹ › 切换月份，「今天」一键回到本月。</li>
+      <li><b>手动加节点</b>（领队）：临时加一场队内集训或补赛，不必挂在正式赛程上。</li>
+      <li><b>登记结果</b>：赛程条上「晋级 / 淘汰」，登记后赛程链、首页卡片同步更新。</li>
+    </ol>
+
+    <h3>导出到手机日历</h3>
+    <p>右上「导出日历」→ 选范围和提醒方式 → 下载 <code>.ics</code>。范围支持<b>全部、当月、只看正赛、只看模辩</b>；提醒支持<b>提前 1 天 + 2 小时、只提前 2 小时、不加提醒</b>。</p>
+    <ul class="small muted">
+      <li>iPhone：点开下载的 .ics →「日历」里选择加入哪个日历 → 添加全部。</li>
+      <li>Android / 微信：文件「用其他应用打开」→ 选系统日历或 Google 日历。</li>
+      <li>电脑：双击文件，Outlook / 系统日历会询问是否导入。</li>
+    </ul>
+    <div class="callout"><b>导出文件只含日程，不含队员隐私。</b>可以放心发到队员群，谁想导谁导。</div>
+
+    <!-- ================= 7 ================= -->
+    <h2 id="f-parse"><span class="no">SECTION 07</span>章程解析</h2>
+    <p><b>它解决什么：</b>主办方的章程是几页 PDF，赛制、环节时长、评分规则散在正文里；开赛前总要有人手抄成表，还容易抄错。这一步把它变成结构化数据，并顺手把辩位画出来。</p>
+
+    <figure>
+      <img src="img/parse.png" alt="章程解析">
+      <figcaption>图 7-1　章程解析三步：选赛事 → 导入材料 → 解析归档；文字和截图可以一起喂</figcaption>
+    </figure>
+
+    <h3>三步操作</h3>
+    <ol class="steps">
+      <li><b>选解析到哪场赛事</b>：点赛事标签切换。一场赛事一份赛制，切了标签，下面的赛程、赛制表、辩位可视化都会跟着换。</li>
+      <li><b>导入材料</b>：左「选择章程文件」支持 PDF / Word / txt；右「选择截图（可多张）」识别会议号、评委、临时改期这类散落信息。也可以直接把正文粘贴进文本框。</li>
+      <li><b>点「解析并写入这场赛事」</b>：结果只落在选中的这场赛事下，多份章程不会互相覆盖，历史解析记录留在第 3 步的归档区。</li>
+    </ol>
+
+    <h3>解析出什么</h3>
+    <ul>
+      <li><b>赛制表</b>：环节名称、顺序、时长（立论、质询、自由辩论、总结…）。</li>
+      <li><b>辩位可视化</b>：一辩到四辩各自的职责与发言顺序，赛前分工不用再猜。</li>
+      <li><b>评分规则</b>：如「3 票制，每位评委 3 票，可全投一方」，会写进赛事信息，赛前给评委也能直接引用。</li>
+      <li><b>赛程节点</b>：日期 + 对手 + 场地，直接进赛历。</li>
+    </ul>
+    <div class="callout warn"><b>它是规则解析，不是大模型。</b>用的是词表和就近配对，章程排版特别乱时可能漏项，请在结果里核对一遍再保存。截图 OCR 只在真浏览器里跑，且只认图片。</div>
+
+    <!-- ================= 8 ================= -->
+    <h2 id="f-match"><span class="no">SECTION 08</span>约模辩</h2>
+    <p><b>它解决什么：</b>约一场模辩要在群里问三轮"谁能来"，还要人工对时间。这里把「问」变成「报」，把「对时间」变成「算」。</p>
+
+    <figure>
+      <img src="img/match.png" alt="约模辩">
+      <figcaption>图 8-1　约模辩：顶部是全员共同空档，下方每场模辩一张卡，状态从「待报时间」推进到「已确认」</figcaption>
+    </figure>
+
+    <h3>流程四步</h3>
+    <ol class="steps">
+      <li><b>发起</b>（领队）：填对手队伍、对方意愿、我方持方、辩题，选一到多段时间，参赛选手默认取本赛事名单。</li>
+      <li><b>报空闲</b>（选手）：在「报我的时段」里用日历选日期和时段，同一天可以加多段；也可以直接打一句话，例如「除了周三晚上有课，其他时间都可以」，系统会折算成具体时段。</li>
+      <li><b>看共同空档</b>：顶部「全员共同空闲」实时汇总，点时间段可直接定下来；少于 1 小时的碎片不计入，全天可用按 08:00–22:30 折算。</li>
+      <li><b>确认并同步</b>：领队点「确认时间」，再「同步给队员」——参赛选手和全队都会收到通知，赛历上同时出现这条模辩。</li>
+    </ol>
+
+    <h3>卡片上的状态</h3>
+    <table>
+      <thead><tr><th style="width:130px">状态</th><th>含义 / 下一步</th></tr></thead>
+      <tbody>
+        <tr><td>待报时间</td><td>还有人没报；可点「催报未报（N）」一键提醒</td></tr>
+        <tr><td>时间无冲突</td><td>所选时间全员可用，可以确认</td></tr>
+        <tr><td>已确认</td><td>时间已定，等比赛结束点「标记完成」</td></tr>
+      </tbody>
+    </table>
+    <p class="small muted">卡片上还会显示对方意愿、参赛选手、共同空档区间和模辩资料（录像链接、立论稿）。资料位只有参赛选手和领队能编辑，其他人只读。</p>
+
+    <!-- ================= 9 ================= -->
+    <h2 id="f-team"><span class="no">SECTION 09</span>队伍与空闲</h2>
+    <p><b>它解决什么：</b>队员的年级、学号、参赛次数、履历、空闲时间，原来散在个人手里；队里换人时最痛。</p>
+
+    <figure>
+      <img src="img/team.png" alt="队伍管理">
+      <figcaption>图 9-1　队伍管理：按学历 / 年级筛人，每行可看履历、编辑、移除；下半部分是全队空闲时段</figcaption>
+    </figure>
+
+    <h3>领队视角：队伍管理</h3>
+    <ul>
+      <li><b>筛选</b>：「学历」本科 / 硕士 / 博士，「年级」全部、25 级及以上、24 级及以上、23 级及以上——赛前点兵不用翻整份名单。</li>
+      <li><b>添加队员</b>：填姓名、学号、学历年级；学号即初始密码。</li>
+      <li><b>履历</b>：每人参赛次数与历史记录，点「履历」查看 / 编辑。</li>
+      <li><b>未开通账号</b>：标记还没登录过的人，方便催。</li>
+    </ul>
+
+    <h3>辩手视角：参赛信息</h3>
+    <p>辩手进同一地址看到的是「参赛信息」：自己当前的参赛状态、本人履历、以及「报空闲时间」的入口。</p>
+
+    <h3>全队空闲</h3>
+    <p>下半部分汇总每个人的空闲登记（`已填 0 / 7 人`）。至少两人登记后才能算「共同时段」；这个结果会直接喂给约模辩页的共同空档。</p>
+
+    <!-- ================= 10 ================= -->
+    <h2 id="f-notify"><span class="no">SECTION 10</span>通知</h2>
+    <p><b>它解决什么：</b>通知不是聊天，是"该你做点什么"。所以这里只有待办，不堆消息。</p>
+
+    <figure>
+      <img src="img/notify.png" alt="通知">
+      <figcaption>图 10-1　通知管理：待办按类型分组，右上显示未读条数与「全部标为已读」</figcaption>
+    </figure>
+
+    <p>三类内容：<b>集结</b>（赛前集合与会议信息）、<b>报名</b>（有人申请加入，等审核）、<b>模辩待办</b>（谁还没报时间，带「催报」按钮）。导航上的红点就是未读数，点进去逐条「标为已读」。</p>
+
+    <!-- ================= 11 ================= -->
+    <h2 id="f-admin"><span class="no">SECTION 11</span>管理后台</h2>
+    <p><b>它解决什么：</b>账号是队务的入口。谁进队、谁当领队、谁忘了密码、换设备怎么搬数据，都在这里。</p>
+
+    <figure>
+      <img src="img/admin.png" alt="管理后台登录">
+      <figcaption>图 11-1　管理后台入口：独立口令，与队伍会话分离；口令不在页面任何位置展示</figcaption>
+    </figure>
+
+    <h3>登录</h3>
+    <p>顶部右侧「管理」→ 输入管理员账号 <code>admin</code> 与管理员口令 → 「进入后台」。口令只以摘要形式保存，页面无法回显；忘记只能由部署者重置。</p>
+
+    <h3>后台能做什么</h3>
+    <table>
+      <thead><tr><th style="width:150px">功能</th><th>说明</th><th style="width:110px">风险</th></tr></thead>
+      <tbody>
+        <tr><td>创建并下发账号</td><td>按姓名 / 学号建号，指定领队或辩手</td><td>低</td></tr>
+        <tr><td>改角色</td><td>「设为领队」/「改为辩手」，即时生效</td><td>中：领队可看全队数据</td></tr>
+        <tr><td>重置口令</td><td>给忘记密码的人重设，旧口令立即失效</td><td>低</td></tr>
+        <tr><td>删除账号</td><td>移除登录资格，历史记录保留在队务数据里</td><td>中</td></tr>
+        <tr><td>批量导入</td><td>Excel / Word / 粘贴名单，自动识别"学籍号""联系电话"等表头别名，年级自动归一化</td><td>低</td></tr>
+        <tr><td>导出全部数据</td><td>生成快照 JSON，含赛事、赛制、资料索引、解析归档</td><td>—（建议每周做）</td></tr>
+        <tr><td>用快照覆盖</td><td>把一份快照整体写回，用于换设备或回滚</td><td><b>高：会覆盖现有数据</b></td></tr>
+        <tr><td>执行清空</td><td>清掉队务数据，回到演示初始态</td><td><b>极高：不可撤销</b></td></tr>
+      </tbody>
+    </table>
+    <div class="callout warn"><b>「用快照覆盖」和「执行清空」没有回收站。</b>操作前先点一次「导出全部数据」留底，这是唯一的后悔药。</div>
+
+    <!-- ================= 12 ================= -->
+    <h2 id="f-app"><span class="no">SECTION 12</span>手机与主题</h2>
+    <p>站点按手机优先做过适配：窄屏时导航沉到底部，主要操作保持单手可达。把页面「添加到主屏幕」后会以独立应用的样子打开，没有地址栏。</p>
+
+    <figure>
+      <img src="img/phone.png" alt="手机版">
+      <figcaption>图 12-1　手机端：底部五个导航，卡片按单列重排，约模辩的日历可横向适配</figcaption>
+    </figure>
+
+    <h3>白天 / 黑夜</h3>
+    <p>右上太阳 / 月亮图标切换主题，选择记在本机，下次打开保持。黑夜模式下所有色值换成深色令牌，不是简单反色。</p>
+
+    <figure>
+      <img src="img/dark-home.png" alt="黑夜主题">
+      <figcaption>图 12-2　黑夜主题：卡片浮起、正赛标签转琥珀、品牌标记转浅青</figcaption>
+    </figure>
+
+    <!-- ================= 13 ================= -->
+    <h2 id="demo"><span class="no">SECTION 13</span>演示脚本</h2>
+    <p>给队内演示、给老师汇报、或者自己验收，用下面三套脚本。它们都基于内置演示数据，不需要先录任何东西。</p>
+
+    <h3>13.1 演示数据一览</h3>
+    <table>
+      <thead><tr><th style="width:130px">数据</th><th>内容</th></tr></thead>
+      <tbody>
+        <tr><td>赛事</td><td><b>2026 示例高校辩论联赛</b>（招募中，5 轮赛程，对手中国人民大学辩论队，含 1 条待审核报名）<br><b>2026 示例区域高校辩论邀请赛</b>（备赛中，3 轮，对手天津大学辩论队）</td></tr>
+        <tr><td>队员</td><td>7 人，领队周牧之；含本科 / 硕士 / 博士三种年级，2 人未开通账号</td></tr>
+        <tr><td>模辩</td><td>2 场：对人大「正方 / 待报时间」、对人大「反方 / 已确认」——后者用来演示"已定档"长什么样</td></tr>
+        <tr><td>其它</td><td>1 份章程解析归档、1 位主评 + 2 位评委、1 份赛事资料（飞书链接）、1 条待审核报名</td></tr>
+      </tbody>
+    </table>
+
+    <h3>13.2 演示账号怎么拿</h3>
+    <p>登录页底部「演示账号（点击展开）」里有领队与辩手两组。<b>领队</b>是队务账号 + 口令；<b>辩手</b>是姓名 + 学号（页面上直接标了"某人的学号"）。这组账号只在本地演示模式出现，连上云端后会自动隐藏。</p>
+
+    <h3>13.3 脚本 A：十分钟全流程（推荐）</h3>
+    <table>
+      <thead><tr><th style="width:44px">#</th><th style="width:230px">操作</th><th>你会看到 / 要讲的话</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>登录页 → 用领队账号登录</td><td>顶部出现「领队端 · 周牧之」，导航多出「解析」——身份不同，能看的页面不同</td></tr>
+        <tr><td>2</td><td>赛事 → 打开「2026 示例高校辩论联赛」</td><td>赛程链高亮在小组赛，3/4 人，右上「待审核 1」</td></tr>
+        <tr><td>3</td><td>详情页 → 报名审核「通过」</td><td>人数变 4/4，通知里那条报名待办消失</td></tr>
+        <tr><td>4</td><td>复制会议号 → 改会议信息</td><td>保存后提示"已通知全队"，通知页多一条集结</td></tr>
+        <tr><td>5</td><td>解析 → 选这场赛事 → 粘贴一段章程正文 → 解析</td><td>下方出现环节表与辩位图，赛程节点出现在赛历</td></tr>
+        <tr><td>6</td><td>赛历 → 点 12 号 → 登记「晋级」</td><td>赛程链推进到下一轮，首页卡片同步变化</td></tr>
+        <tr><td>7</td><td>模辩 → 看第一张卡的「共同时段」→ 催报</td><td>通知里出现"还有 2 人没报时间"，红点 +1</td></tr>
+        <tr><td>8</td><td>换辩手账号登录 → 报空闲</td><td>输入「除了周三晚上，其他时间都行」，系统折算成具体时段</td></tr>
+        <tr><td>9</td><td>切回领队 → 确认时间 → 同步给队员</td><td>卡片状态变「已确认」，赛历当天出现紫色模辩标记</td></tr>
+        <tr><td>10</td><td>赛历 → 导出日历</td><td>下载 .ics，导入手机日历可见提前提醒</td></tr>
+      </tbody>
+    </table>
+
+    <h3>13.4 脚本 B：三分钟电梯版</h3>
+    <ol class="steps">
+      <li>登录页 → 领队登录 → 直接打开「解析」，用示例文字点一次「解析」。<span class="see">"章程进去，赛制出来"——这是第一个记忆点。</span></li>
+      <li>跳到「赛历」，指出正赛 + 模辩同屏、点 12 号登记晋级。</li>
+      <li>跳到「模辩」，指共同空档与「催报」。</li>
+      <li>收尾：导出 .ics → "整套流程的时间线，可以躺进每个人的手机日历"。</li>
+    </ol>
+
+    <h3>13.5 脚本 C：只讲一个痛点</h3>
+    <p>面向只想听一件事的人，选一条讲透：</p>
+    <div class="grid">
+      <div class="box"><b>痛点：约模辩靠传话</b><span>从「报空闲」讲到「共同空档」再讲到「确认同步」，全程不出现表格。</span></div>
+      <div class="box"><b>痛点：赛制看不懂</b><span>只演示章程解析：截图 OCR → 环节表 → 辩位图，讲"新人第一次打这个赛制不用问人"。</span></div>
+    </div>
+
+    <!-- ================= 14 ================= -->
+    <h2 id="data"><span class="no">SECTION 14</span>数据与备份</h2>
+    <h3>数据存在哪</h3>
+    <ul>
+      <li><b>本地演示模式</b>：全部存在这台设备的浏览器里（localStorage）。换浏览器、清缓存、换设备都会"丢"，属于正常现象。</li>
+      <li><b>云端模式</b>：登录后写入云端数据库，换设备登录能拿回来；同时本机留一份镜像，断网也能看。</li>
+      <li><b>资料附件</b>：文件存在浏览器的 IndexedDB（单文件建议 ≤ 20MB），<b>换设备看不到</b>，需要重新上传；链接类资料（飞书文档、视频）不受影响。</li>
+    </ul>
+
+    <h3>三个保底动作</h3>
+    <ol class="steps">
+      <li><b>每周导出一次</b>：管理后台 →「导出全部数据」，得到一个 JSON 快照，存到队里的共享盘。</li>
+      <li><b>大赛前导一次</b>：赛前把快照存好，误删也能回滚。</li>
+      <li><b>换设备先导出再导入</b>：旧设备导快照 → 新设备「用快照覆盖」，不要两边各录一半。</li>
+    </ol>
+    <div class="callout warn"><b>云端也有平台侧风险。</b>托管环境有资源额度，长期不用或被回收时数据可能只保留一段时间。快照是本项目唯一不依赖平台的保底，请当成队务制度的一部分。</div>
+
+    <!-- ================= 15 ================= -->
+    <h2 id="faq"><span class="no">SECTION 15</span>常见问题</h2>
+
+    <details><summary>登录提示账号或密码不对？</summary>
+      <p>辩手的账号是<b>真实姓名</b>，密码是<b>学号</b>，两者都不能有空格。领队用的是队务账号，不是姓名。仍不行就让管理员在后台「重置口令」。</p>
+    </details>
+    <details><summary>为什么我看不到「解析」？</summary>
+      <p>章程解析只对领队和管理员开放——它会写入赛制数据，影响全队。需要权限请让领队在后台把角色改为领队。</p>
+    </details>
+    <details><summary>截图 OCR 没反应？</summary>
+      <p>OCR 依赖浏览器本地加载的识别模型（首次会慢几秒），并且只在真实浏览器里跑。<b>只在手机微信内置浏览器里打不开时</b>，换个浏览器或直接用「粘贴文字」。</p>
+    </details>
+    <details><summary>章程解析漏了环节怎么办？</summary>
+      <p>解析是规则匹配，不是理解。漏了就手动补：赛历里「手动加节点」，或在解析结果的文本框里改完再点一次「解析并写入」。归档区保留每次解析记录，可以回溯。</p>
+    </details>
+    <details><summary>模辩时间改了，队员会知道吗？</summary>
+      <p>会。领队改期后自动写一条通知；已经确认过的模辩需要重新「同步给队员」，确保大家看到的是最新时间。</p>
+    </details>
+    <details><summary>手机上能装成 App 吗？</summary>
+      <p>可以。浏览器菜单里「添加到主屏幕」，之后从桌面打开就是全屏应用的样子，没有地址栏。iPhone 用 Safari 添加效果最好。</p>
+    </details>
+    <details><summary>换一支队伍用，要改哪些地方？</summary>
+      <p>见附录 B，一共四处：队名数据、页面标题、应用清单、演示数据。校徽类图片已经移除，不需要再换图。</p>
+    </details>
+    <details><summary>数据会不会被别的队看到？</summary>
+      <p>每个部署环境（环境 ID）是独立的数据库和账号体系，两套站点之间完全隔离。队内则按角色分权：辩手看不到管理后台，也看不到别人的空闲登记明细以外的东西。</p>
+    </details>
+
+    <!-- ================= 16 ================= -->
+    <h2 id="limits"><span class="no">SECTION 16</span>已知边界</h2>
+    <ol>
+      <li><b>章程解析是规则解析</b>：词表 + 就近配对，排版极端或中英混排时可能漏项，需要人工核对。</li>
+      <li><b>附件不跨设备</b>：文件存浏览器 IndexedDB，换设备要重新上传；重要材料建议同时存一份飞书 / 网盘并归档为链接。</li>
+      <li><b>本地演示模式不共享</b>：数据只在这台设备上，队员之间不同步。要多人协作必须用云端部署的地址。</li>
+      <li><b>托管环境有额度</b>：体验版不能自加安全域名，只有托管域名能连后端；资源有限，长期不用有回收风险。</li>
+      <li><b>没有消息推送</b>：站内通知需要打开页面才能看到，不会主动发微信或短信。需要强提醒就走导出 .ics 的系统日历提醒。</li>
+    </ol>
+
+    <!-- ================= 附录 ================= -->
+    <h2 id="appendix"><span class="no">APPENDIX</span>附录</h2>
+
+    <h3>附录 A　术语对照</h3>
+    <table>
+      <thead><tr><th style="width:130px">站内说法</th><th>意思</th></tr></thead>
+      <tbody>
+        <tr><td>赛程节点 / 轮次</td><td>一场正赛里的一轮（小组赛、复赛第 1 轮…），有日期、对手、场地，结果登记为晋级 / 淘汰</td></tr>
+        <tr><td>环节</td><td>赛制里的一段发言或交锋，如立论、质询、自由辩论、总结</td></tr>
+        <tr><td>辩位</td><td>一辩到四辩，各自的职责与发言顺序</td></tr>
+        <tr><td>共同空档</td><td>所有参赛选手都空闲、且连续 ≥ 1 小时的时间段</td></tr>
+        <tr><td>快照</td><td>「导出全部数据」生成的 JSON 文件，可用「用快照覆盖」还原</td></tr>
+        <tr><td>本地演示模式</td><td>数据只存本机浏览器的运行方式，用于试用与演示</td></tr>
+      </tbody>
+    </table>
+
+    <h3>附录 B　换队伍 / 改文案</h3>
+    <p>站点把队伍信息集中在四处，换队伍时一起改，漏一处就会出现"半成品"：</p>
+    <table>
+      <thead><tr><th style="width:180px">文件</th><th>改什么</th></tr></thead>
+      <tbody>
+        <tr><td><code>assets/js/store.js</code></td><td><code>TEAM</code> 里的队伍名、简称，以及种子赛事 / 队员 / 评委 / 对手 / 场地</td></tr>
+        <tr><td><code>index.html</code></td><td><code>&lt;title&gt;</code>、description、品牌名与副标题</td></tr>
+        <tr><td><code>manifest.webmanifest</code></td><td>应用名称、短名称、图标</td></tr>
+        <tr><td><code>assets/img/icon-192.png</code><br><code>assets/img/icon-512.png</code></td><td>主屏图标（当前为四方格，可直接沿用）</td></tr>
+      </tbody>
+    </table>
+    <p class="small muted">正式上线前记得删掉登录页的「演示账号」区块，否则任何人都能拿演示口令进去看。</p>
+
+    <footer>
+      四方辩论 · 使用手册　v2 · 2026-12-11　|　本手册与站点同源维护：功能有变，先改这一页。<br>
+      截图取自当前版本的真实界面（本地演示模式），分辨率 1280×900 / 手机 375×760。
+    </footer>
+  </div>
+  </main>
+</div>
+<script>
+  if (location.protocol === 'http:' || location.protocol === 'https:') {
+    var o = document.getElementById('open-site'); if (o) o.hidden = false;
+  }
+</script>
+</body>
+</html>

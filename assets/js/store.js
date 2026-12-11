@@ -26,8 +26,8 @@
   var B = global.BRAND || {};
   var TEAM = {
     school: B.school || '示例大学',
-    name: B.team || '示例大学辩论队',
-    short: B.teamShort || '示例大辩论队'
+    name: B.team || '示例队伍',
+    short: B.teamShort || '示例队'
   };
 
   var LEADER_NAME = '周牧之';
