@@ -11,7 +11,7 @@
 //   2) http()     → 把 POST 打到 `${apiBase()}/rpc/${name}`，body 是参数 JSON
 //   3) anonToken()→ 自建后端通常不需要匿名身份，直接 resolve(null)
 //
-// 契约见 adapters/README.md 第三节：19 个 RPC、参数以 p_ 开头、第一个参数是 p_token。
+// 契约见 adapters/README.md 第三节：22 个 RPC、参数以 p_ 开头、第一个参数是 p_token。
 // 你的后端只要按同样的名字和参数实现一遍，前端**一行都不用改**。
 // ============================================================
 
