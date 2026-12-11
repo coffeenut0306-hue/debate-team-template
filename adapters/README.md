@@ -19,7 +19,7 @@
 
 ## 一、为什么能这么拆
 
-关键事实：**前端只认 19 个 RPC 名字，不认任何云厂商。**
+关键事实：**前端只认 22 个 RPC 名字，不认任何云厂商。**
 
 所有网络请求最终都长这样：
 
@@ -88,6 +88,7 @@ rpc('sf_members_list', { p_token: '...' })   // 返回 Promise<成员数组>
 | RPC | 参数 | 说明 |
 |---|---|---|
 | `sf_accounts_list` | `p_token` | |
+| `sf_accounts_create` | `p_token, p_username, p_password, p_role?, p_name?, p_member_id?` | 口令只以明文传这一次，服务端立刻算哈希 |
 | `sf_accounts_set_role` | `p_token, p_id, p_role, p_member_id?` | 角色：`admin` / `leader` / `debater` |
 | `sf_accounts_reset_pass` | `p_token, p_id, p_password` | 服务端存 `salt + hash`，**绝不存明文** |
 | `sf_accounts_remove` | `p_token, p_id` | |

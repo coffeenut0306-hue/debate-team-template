@@ -53,7 +53,7 @@
 
 - 接腾讯云开发（CloudBase）→ 见 [`docs/02-上云指南.md`](docs/02-上云指南.md)
 - 接自己的后端（Supabase / 自建 API / 别的云）→ 见 [`adapters/README.md`](adapters/README.md) 第三节，
-  **前端一行不用改**，只要实现那 19 个 RPC 接口
+  **前端一行不用改**，只要实现那 22 个 RPC 接口
 
 ---
 
@@ -102,7 +102,7 @@ adapters/                 ★ 数据适配层：换后端只动这里
   cloudbase/              config / transport / bridge
   templates/http-rest.js  接自建 REST 的示例
 backend/cloudbase/        ★ 云开发后端（可选，不用可整目录删掉）
-  sql/003_rpc.sql         建表 + 19 个 RPC + 权限
+  sql/003_rpc.sql         建表 + 22 个 RPC + 权限
   sql/004_seed_admin.sql  管理员账号
 docs/                     本地运行 / 上云 / 换学校 / 排错
 tools/                    线上体检脚本

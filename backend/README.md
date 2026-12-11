@@ -7,7 +7,7 @@
 
 | 文件 | 作用 |
 |---|---|
-| `sql/003_rpc.sql` | 建表 + 19 个 RPC 函数 + 权限（revoke/grant）。**整份执行**，不要拆 |
+| `sql/003_rpc.sql` | 建表 + 22 个 RPC 函数 + 权限（revoke/grant）。**整份执行**，不要拆 |
 | `sql/004_seed_admin.sql` | 只插入管理员账号（`salt + hash`），可反复执行 |
 
 两者是「一次建好、长期不动」的底稿，不是迁移脚本。改结构请自己写新的 SQL 增量。
@@ -49,7 +49,7 @@ token 拿出来乱调，也绕不过角色检查。
 | `sf_event_save` / `sf_event_remove` | ✓ | ✓ | ✗ |
 | `sf_item_save` / `sf_item_remove` | ✓ | ✓ | 仅本人相关项 |
 | `sf_member_save_resume` / `sf_freetime_save` | ✓ | ✓ | 仅本人 |
-| `sf_accounts_*`（四个账号管理） | ✓ | ✗ | ✗ |
+| `sf_accounts_create` / `sf_accounts_list` / `sf_accounts_set_role` / `sf_accounts_reset_pass` / `sf_accounts_remove` | ✓ | ✗ | ✗ |
 | `sf_admin_export` / `import` / `wipe` | ✓ | ✗ | ✗ |
 
 具体校验写在每个函数的开头（`if v_s.role not in (...) then ...`）。
