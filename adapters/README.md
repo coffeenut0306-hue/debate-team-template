@@ -10,7 +10,7 @@
 |---|---|---|
 | **只想先看看／个人试用** | 什么都不做。保持 `SF_CLOUD.enabled: false` | 浏览器 localStorage，**每个访客各自一份，互不可见** |
 | **想用云开发（腾讯 CloudBase）** | 建环境 → 跑 `backend/cloudbase/sql/` → 填 `config.js` | PostgreSQL，全队共用 |
-| **已经有自己的后端**（Supabase / 自建 API / 别的云） | 实现本文第三节的「RPC 契约」，改 `transport.js` 的 3 个函数 | 你自己那套 |
+| **已经有自己的后端**（Supabase / 自建 API / 其他云） | 实现本文第三节的「RPC 契约」，改 `transport.js` 的 3 个函数 | 你自己那套 |
 
 想彻底去掉云开发依赖：删掉 `adapters/cloudbase/` 整个目录 + `index.html` 里那三个 `<script>`。
 页面会自动退回本地模式，功能一个不少——因为 `app.js` 判断的是「适配层在不在」，不是「配置填没填」。
@@ -53,6 +53,10 @@ rpc('sf_members_list', { p_token: '...' })   // 返回 Promise<成员数组>
 
 所有函数都是 `POST`，参数以 JSON body 传，签名里的 `p_` 前缀是参数名。
 **每个接口第一个参数都是 `p_token`（除了登录相关的三个）**，服务端据此判断身份与角色。
+
+> 本节一共 **22 个** 对前端暴露的 RPC。`003_rpc.sql` 里另有 3 个服务端内部函数
+> （`sf_digest` 算口令哈希、`sf_current_session`、`sf_public_account`），只被这 22 个内部调用，
+> 自建后端时**不需要**对外暴露，但功能实现上要等价具备（尤其是 `sf_digest` 的哈希规则）。
 
 ### 认证
 

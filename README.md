@@ -81,8 +81,9 @@
 第一种打开就能用，适合先评估功能；第二种才是真正给队伍用的形态。
 
 - 接腾讯云开发（CloudBase）→ 见 [`docs/02-上云指南.md`](docs/02-上云指南.md)
-- 接自己的后端（Supabase / 自建 API / 别的云）→ 见 [`adapters/README.md`](adapters/README.md) 第三节，
-  **前端一行不用改**，只要实现那 22 个 RPC 接口
+- 接自己的后端（Supabase / 自建 API / 其他云）→ 见 [`adapters/README.md`](adapters/README.md) 第三节，
+  **前端代码一行不用改**，只要实现那 22 个 RPC 接口
+  （服务端内部另需 3 个函数：`sf_digest` 算口令哈希、`sf_current_session`、`sf_public_account`，不对外暴露）
 
 ---
 
